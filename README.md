@@ -1,6 +1,8 @@
-# Can a kernel agent improve its own best code?
+# An LLM Agent Optimizes Tensor Operators Using Hardware Feedback
 
-An execution-guided language model can outperform an eager library while failing to improve its incumbent. This repository contains the experiments behind *Can a Kernel Agent Improve Its Own Best Code? Evidence from RTX 4090 and Kunlunxin P800*.
+*Experiments on the RTX 4090 and Kunlunxin P800*
+
+Given a tensor equation and numerical tolerances, a language model can propose revisions to its own code. The agent tests each version on the target device and uses complete eager latency to choose which version to keep. This repository replays those decisions and measures progress against both the agent's initial implementation and each platform's reference library.
 
 | Frozen study | Matched signatures | Geometric mean | Median |
 |---|---:|---:|---:|
@@ -63,12 +65,14 @@ See [the experiment protocol](PROTOCOL.md) for versions, dates, controls and int
 
 ### Optional plots
 
-The main replay has no installation step. To recreate the three PDF figures, install [ReportLab](https://pypi.org/project/reportlab/) in a separate environment and supply the directory containing LiberationSans-Regular.ttf and LiberationSans-Bold.ttf. The default path is `/usr/share/fonts/truetype/liberation`.
+The main replay has no installation step. To recreate Figures 1–3 (the agent loop, P800 catalog outcomes and the S064 confirmation test), install [ReportLab](https://pypi.org/project/reportlab/) in a separate environment and supply the directory containing LiberationSans-Regular.ttf and LiberationSans-Bold.ttf. The default path is `/usr/share/fonts/truetype/liberation`.
 
 ```sh
 python3 -m pip install -r requirements-figures.txt
 python3 figures.py --results results --out results/figures
 ```
+
+The three files are named `loop.pdf`, `catalog.pdf` and `selection.pdf`. The script also writes a supplementary distribution plot.
 
 ## Scope and attribution
 
