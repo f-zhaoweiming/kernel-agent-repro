@@ -76,9 +76,9 @@ def system(out):
 
     box(1, 89, "1   Task", "Equation and tolerances", BLUE)
     box(139, 89, "2   Logical graph", "Indices and reduction axes", BLUE)
-    box(277, 89, "3   LLM proposals", "Map tiles and write code", BLUE)
+    box(277, 89, "3   LLM proposals", "Tiling and microkernels", BLUE)
     box(277, 36, "4   Compile and check", "Values, storage, dispatch", TEAL)
-    box(139, 36, "5   Measure", "Paired eager and counters", TEAL)
+    box(139, 36, "5   Measure", "Eager times and counters", TEAL)
     box(1, 36, "6   Select", "Keep or replace incumbent", TEAL)
     for x in (121, 259):
         arrow(c, x, 105, x + 15, 105)
@@ -99,7 +99,7 @@ def system(out):
         c,
         112,
         7,
-        "Two fresh processes compare the selected code with the vendor.",
+        "Two fresh processes time the initial, selected and vendor code.",
         8.5,
         INK,
     )
@@ -168,6 +168,43 @@ def distribution(out, rows):
     c.save()
 
 
+def catalog(out, d):
+    c = canvas(out, "catalog", 119, "P800 outcomes against XPyTorch")
+    label(c, 1, 108, "P800 vs. XPyTorch", 9.4, INK, True)
+    columns = [
+        ("wins", "Wins", TEAL, 305),
+        ("mixed", "Mixed", GREY, 341),
+        ("losses", "Losses", AMBER, 378),
+    ]
+    for _, name, col, x in columns:
+        label(c, x, 108, name, 8.5, col, True, "center")
+    line(c, 1, 102, 395, 102, GRID, 0.6)
+    start, width = 48, 232
+    for i, (key, name) in enumerate([("initial", "Initial"), ("p800", "Selected")]):
+        group = d["groups"][key]
+        y = 82 - 32 * i
+        label(c, 1, y - 3, name, 8.9, INK, True)
+        left = start
+        for metric, _, col, x in columns:
+            span = width * group[metric] / group["n"]
+            c.setFillColor(HexColor(col))
+            c.rect(left, y - 10, span, 20, stroke=0, fill=1)
+            label(c, x, y - 3, str(group[metric]), 9.1, INK, True, "center")
+            left += span
+    line(c, start, 35, start + width, 35, GRID, 0.6)
+    for i in range(5):
+        x = start + width * i / 4
+        line(c, x, 35, x, 31, GRID, 0.6)
+        label(c, x, 20, f"{25*i}%", 8, GREY, False, "center")
+    lost = d["transitions"]["loss"]
+    summary = (
+        f"Of {sum(lost.values())} initial losses, {lost['win']} became wins, "
+        f"{lost['mixed']} became mixed and {lost['loss']} remained losses."
+    )
+    label(c, 198, 3, summary, 8.6, INK, False, "center")
+    c.save()
+
+
 def recheck(out, d):
     c = canvas(out, "selection", 111, "Why the archived candidate failed confirmation")
     (saved,) = [r for r in d["reviews"] if r["slot"] == "archive"]
@@ -194,7 +231,7 @@ def recheck(out, d):
             c,
             1,
             y - 3,
-            ("Confirmation" if i < 2 else "Final test") + f"  ·  P{i%2+1}",
+            ("Confirmation" if i < 2 else "Final test") + f"  ·  P{i+1}",
             8.6,
             INK,
         )
@@ -223,5 +260,7 @@ if __name__ == "__main__":
     args.out.mkdir(parents=True, exist_ok=True)
     with (args.results / "cases.csv").open() as f:
         distribution(args.out, list(csv.DictReader(f)))
-    recheck(args.out, json.loads((args.results / "tables.json").read_text()))
+    tables = json.loads((args.results / "tables.json").read_text())
+    catalog(args.out, tables)
+    recheck(args.out, tables)
     system(args.out)
