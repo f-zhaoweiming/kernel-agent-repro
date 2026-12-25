@@ -1,0 +1,1516 @@
+[
+  {
+    "arm": "off",
+    "blocks": [
+      {
+        "after": [],
+        "id": "load_left",
+        "implements": [
+          0
+        ],
+        "reads": [],
+        "writes": [
+          "a_raw"
+        ]
+      },
+      {
+        "after": [],
+        "id": "load_weight",
+        "implements": [
+          1
+        ],
+        "reads": [],
+        "writes": [
+          "b_raw"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_left",
+        "implements": [],
+        "reads": [
+          "a_raw"
+        ],
+        "writes": [
+          "a_packed"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_weight",
+        "implements": [],
+        "reads": [
+          "b_raw"
+        ],
+        "writes": [
+          "b_packed"
+        ]
+      },
+      {
+        "after": [],
+        "id": "multiply",
+        "implements": [
+          2,
+          3
+        ],
+        "reads": [
+          "a_packed",
+          "b_packed"
+        ],
+        "writes": [
+          "product"
+        ]
+      },
+      {
+        "after": [],
+        "id": "store",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "product"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "9fe54d404f8f53a15247d050eae43dd1ccb44d78a40135dc098a45b0ddea51c1",
+    "expected_effects": "871493c422095eed602700bc2bc7b2df1ae132bb8ed22ff31fc642a109b8e596",
+    "expected_flow": "fa19ec82d16ac4e3e73223adbc1f3770ad27c3e07fbf9f798e0c1dc0e30b7024",
+    "factor": 4,
+    "id": "S029",
+    "iteration": 69,
+    "offsets": {
+      "load_left": 0,
+      "load_weight": 0,
+      "multiply": 1,
+      "pack_left": 1,
+      "pack_weight": 1,
+      "store": 1
+    },
+    "point": {
+      "$period": 3,
+      "$slots:a_packed": 1,
+      "$slots:a_raw": 1,
+      "$slots:b_packed": 2,
+      "$slots:b_raw": 1,
+      "$slots:product": 1,
+      "load_left": 1,
+      "load_weight": 1,
+      "multiply": 4,
+      "pack_left": 3,
+      "pack_weight": 3,
+      "store": 5
+    },
+    "predicted_us": 50.277335,
+    "schedule": {
+      "blocks": [
+        "load_left",
+        "load_weight",
+        "pack_left",
+        "pack_weight",
+        "multiply",
+        "store"
+      ],
+      "mode": "coissue",
+      "num_stages": 1,
+      "order": [
+        3,
+        4,
+        0,
+        1,
+        2,
+        5
+      ],
+      "stage": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "version": "0.1.16"
+    },
+    "split": false,
+    "trial": "t1"
+  },
+  {
+    "arm": "off",
+    "blocks": [
+      {
+        "after": [],
+        "id": "load_left",
+        "implements": [
+          0
+        ],
+        "reads": [],
+        "writes": [
+          "a_raw"
+        ]
+      },
+      {
+        "after": [],
+        "id": "load_weight",
+        "implements": [
+          1
+        ],
+        "reads": [],
+        "writes": [
+          "b_raw"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_left",
+        "implements": [],
+        "reads": [
+          "a_raw"
+        ],
+        "writes": [
+          "a_packed"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_weight",
+        "implements": [],
+        "reads": [
+          "b_raw"
+        ],
+        "writes": [
+          "b_packed"
+        ]
+      },
+      {
+        "after": [],
+        "id": "multiply",
+        "implements": [
+          2,
+          3
+        ],
+        "reads": [
+          "a_packed",
+          "b_packed"
+        ],
+        "writes": [
+          "product"
+        ]
+      },
+      {
+        "after": [],
+        "id": "store",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "product"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "86008737c9f662e9995413035a30e89e976bb069419e0c31633d8838aece009c",
+    "expected_effects": "871493c422095eed602700bc2bc7b2df1ae132bb8ed22ff31fc642a109b8e596",
+    "expected_flow": "59083a7d8c73e2a2f70e564d4cdb1473faea24495220ac8e95f3bd81b9ab8ede",
+    "factor": 2,
+    "id": "S064",
+    "iteration": 69,
+    "offsets": {
+      "load_left": 0,
+      "load_weight": 0,
+      "multiply": 1,
+      "pack_left": 1,
+      "pack_weight": 1,
+      "store": 1
+    },
+    "point": {
+      "$period": 3,
+      "$slots:a_packed": 1,
+      "$slots:a_raw": 1,
+      "$slots:b_packed": 2,
+      "$slots:b_raw": 1,
+      "$slots:product": 1,
+      "load_left": 1,
+      "load_weight": 1,
+      "multiply": 4,
+      "pack_left": 3,
+      "pack_weight": 3,
+      "store": 5
+    },
+    "predicted_us": 70.466078,
+    "schedule": {
+      "blocks": [
+        "load_left",
+        "load_weight",
+        "pack_left",
+        "pack_weight",
+        "multiply",
+        "store"
+      ],
+      "mode": "coissue",
+      "num_stages": 1,
+      "order": [
+        3,
+        4,
+        0,
+        1,
+        2,
+        5
+      ],
+      "stage": [
+        0,
+        0,
+        1,
+        1,
+        1,
+        1
+      ],
+      "version": "0.1.16"
+    },
+    "split": false,
+    "trial": "t1"
+  },
+  {
+    "arm": "on",
+    "blocks": [
+      {
+        "after": [],
+        "id": "load_right",
+        "implements": [
+          1
+        ],
+        "reads": [],
+        "writes": [
+          "b_raw"
+        ]
+      },
+      {
+        "after": [
+          "load_right"
+        ],
+        "id": "load_left",
+        "implements": [
+          0
+        ],
+        "reads": [],
+        "writes": [
+          "a_raw"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_right",
+        "implements": [],
+        "reads": [
+          "b_raw"
+        ],
+        "writes": [
+          "b_mac"
+        ]
+      },
+      {
+        "after": [
+          "pack_right"
+        ],
+        "id": "pack_left",
+        "implements": [],
+        "reads": [
+          "a_raw"
+        ],
+        "writes": [
+          "a_mac"
+        ]
+      },
+      {
+        "after": [],
+        "id": "multiply",
+        "implements": [
+          2,
+          3
+        ],
+        "reads": [
+          "a_mac",
+          "b_mac"
+        ],
+        "writes": [
+          "accumulator"
+        ]
+      },
+      {
+        "after": [],
+        "id": "write_output",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "accumulator"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "8e37710abfa47499fae41816a0063d26396efb4a22e1237a302d10a55d1ecf04",
+    "expected_effects": "77227f566742a2ce7fb2c76ad5e9a05527752f437bb2c4930d3dfaac797a6e6d",
+    "expected_flow": "65026f38f077034d8d656c90106aaacdaaef3336826257ee0196b7913a096422",
+    "factor": 4,
+    "id": "S029",
+    "iteration": 69,
+    "offsets": {
+      "load_left": 0,
+      "load_right": 0,
+      "multiply": 1,
+      "pack_left": 1,
+      "pack_right": 0,
+      "write_output": 2
+    },
+    "point": {
+      "$period": 2,
+      "$slots:a_mac": 1,
+      "$slots:a_raw": 1,
+      "$slots:accumulator": 1,
+      "$slots:b_mac": 2,
+      "$slots:b_raw": 1,
+      "load_left": 1,
+      "load_right": 0,
+      "multiply": 3,
+      "pack_left": 2,
+      "pack_right": 1,
+      "write_output": 4
+    },
+    "predicted_us": 49.130886,
+    "schedule": {
+      "blocks": [
+        "load_right",
+        "load_left",
+        "pack_right",
+        "pack_left",
+        "multiply",
+        "write_output"
+      ],
+      "mode": "retimed",
+      "num_stages": 3,
+      "order": [
+        4,
+        0,
+        1,
+        2,
+        3,
+        5
+      ],
+      "stage": [
+        0,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "version": "0.1.16"
+    },
+    "split": false,
+    "trial": "t1"
+  },
+  {
+    "arm": "on",
+    "blocks": [
+      {
+        "after": [],
+        "id": "load_right",
+        "implements": [
+          1
+        ],
+        "reads": [],
+        "writes": [
+          "b_raw"
+        ]
+      },
+      {
+        "after": [
+          "load_right"
+        ],
+        "id": "load_left",
+        "implements": [
+          0
+        ],
+        "reads": [],
+        "writes": [
+          "a_raw"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_right",
+        "implements": [],
+        "reads": [
+          "b_raw"
+        ],
+        "writes": [
+          "b_mac"
+        ]
+      },
+      {
+        "after": [
+          "pack_right"
+        ],
+        "id": "pack_left",
+        "implements": [],
+        "reads": [
+          "a_raw"
+        ],
+        "writes": [
+          "a_mac"
+        ]
+      },
+      {
+        "after": [],
+        "id": "multiply",
+        "implements": [
+          2,
+          3
+        ],
+        "reads": [
+          "a_mac",
+          "b_mac"
+        ],
+        "writes": [
+          "accumulator"
+        ]
+      },
+      {
+        "after": [],
+        "id": "write_output",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "accumulator"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "c4289d839554e307ee3d3986e514f99c395b3a8e07133509ddc04a65dd7b7f56",
+    "expected_effects": "77227f566742a2ce7fb2c76ad5e9a05527752f437bb2c4930d3dfaac797a6e6d",
+    "expected_flow": "c1bf2e8a8a69b4a0651e4775bf6a6c1a7fad36da0ae59dc7e1e8697baea2f04d",
+    "factor": 2,
+    "id": "S064",
+    "iteration": 69,
+    "offsets": {
+      "load_left": 0,
+      "load_right": 0,
+      "multiply": 1,
+      "pack_left": 1,
+      "pack_right": 0,
+      "write_output": 2
+    },
+    "point": {
+      "$period": 2,
+      "$slots:a_mac": 1,
+      "$slots:a_raw": 1,
+      "$slots:accumulator": 1,
+      "$slots:b_mac": 2,
+      "$slots:b_raw": 1,
+      "load_left": 1,
+      "load_right": 0,
+      "multiply": 3,
+      "pack_left": 2,
+      "pack_right": 1,
+      "write_output": 4
+    },
+    "predicted_us": 67.279095,
+    "schedule": {
+      "blocks": [
+        "load_right",
+        "load_left",
+        "pack_right",
+        "pack_left",
+        "multiply",
+        "write_output"
+      ],
+      "mode": "retimed",
+      "num_stages": 3,
+      "order": [
+        4,
+        0,
+        1,
+        2,
+        3,
+        5
+      ],
+      "stage": [
+        0,
+        3,
+        3,
+        3,
+        3,
+        3
+      ],
+      "version": "0.1.16"
+    },
+    "split": false,
+    "trial": "t1"
+  },
+  {
+    "arm": "off",
+    "blocks": [
+      {
+        "after": [],
+        "id": "issue",
+        "implements": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "reads": [],
+        "writes": [
+          "raw_left",
+          "raw_right",
+          "tile_y"
+        ]
+      },
+      {
+        "after": [],
+        "id": "retire",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "raw_left",
+          "raw_right",
+          "tile_y"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "10d05835581b422a3d8b3e8259af164e7c72d063faff626ef600e8dbdf62b988",
+    "expected_effects": "f1bbd61088a8b74edc36d08ddca4888d9ccf818975d935ceec66958dd22eb385",
+    "expected_flow": "4fd33f5b51a6f41a2e181fe93bf2ac745a3eab455eb493d4acb667a95f4bc9e7",
+    "factor": 4,
+    "id": "S029",
+    "iteration": 70,
+    "offsets": {
+      "issue": 0,
+      "retire": 0
+    },
+    "point": {
+      "$period": 2,
+      "$slots:raw_left": 1,
+      "$slots:raw_right": 1,
+      "$slots:tile_y": 1,
+      "issue": 0,
+      "retire": 1
+    },
+    "predicted_us": 47.922091,
+    "schedule": {
+      "blocks": [
+        "issue",
+        "retire"
+      ],
+      "mode": "exact",
+      "num_stages": 1,
+      "order": [
+        0,
+        1
+      ],
+      "stage": [
+        1,
+        1
+      ],
+      "version": "0.1.16"
+    },
+    "split": false,
+    "trial": "t1"
+  },
+  {
+    "arm": "off",
+    "blocks": [
+      {
+        "after": [],
+        "id": "issue",
+        "implements": [
+          0,
+          1,
+          2,
+          3
+        ],
+        "reads": [],
+        "writes": [
+          "raw_left",
+          "raw_right",
+          "tile_y"
+        ]
+      },
+      {
+        "after": [],
+        "id": "retire",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "raw_left",
+          "raw_right",
+          "tile_y"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "8a3fcf617fc8a0a09d69310126ed265b21841fba363fdee1d3453a0bd7a3075a",
+    "expected_effects": "f1bbd61088a8b74edc36d08ddca4888d9ccf818975d935ceec66958dd22eb385",
+    "expected_flow": "7a229dbd46a7f3a46c615de5b343fc9403209a59f907c157ae72a54b9bced27e",
+    "factor": 2,
+    "id": "S064",
+    "iteration": 70,
+    "offsets": {
+      "issue": 0,
+      "retire": 0
+    },
+    "point": {
+      "$period": 2,
+      "$slots:raw_left": 1,
+      "$slots:raw_right": 1,
+      "$slots:tile_y": 1,
+      "issue": 0,
+      "retire": 1
+    },
+    "predicted_us": 67.768877,
+    "schedule": {
+      "blocks": [
+        "issue",
+        "retire"
+      ],
+      "mode": "exact",
+      "num_stages": 1,
+      "order": [
+        0,
+        1
+      ],
+      "stage": [
+        1,
+        1
+      ],
+      "version": "0.1.16"
+    },
+    "split": false,
+    "trial": "t1"
+  },
+  {
+    "arm": "on",
+    "blocks": [
+      {
+        "after": [],
+        "id": "copy_batch",
+        "implements": [
+          0,
+          1
+        ],
+        "reads": [],
+        "writes": [
+          "staged_a",
+          "staged_b"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_batch",
+        "implements": [],
+        "reads": [
+          "staged_a",
+          "staged_b"
+        ],
+        "writes": [
+          "packed_a",
+          "packed_b"
+        ]
+      },
+      {
+        "after": [],
+        "id": "multiply_batch",
+        "implements": [
+          2,
+          3
+        ],
+        "reads": [
+          "packed_a",
+          "packed_b"
+        ],
+        "writes": [
+          "result_tile"
+        ]
+      },
+      {
+        "after": [],
+        "id": "drain_batch",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "result_tile"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "4d12a4f8bca04ab92a70faf976134ba6e853aa1ae6079b4fb0ef0725a2f6adc6",
+    "expected_effects": "00926f96557136a076eddff867d291729338b6f7999bc8cde3de459a86a44ead",
+    "expected_flow": "d2e8b99b4ef5a868433915a577b24f229f2fdd802fc0dbb0c7f492c0596adc9d",
+    "factor": 4,
+    "id": "S029",
+    "iteration": 70,
+    "offsets": {
+      "copy_batch": 0,
+      "drain_batch": 3,
+      "multiply_batch": 2,
+      "pack_batch_part_0": 1,
+      "pack_batch_part_1": 1
+    },
+    "point": {
+      "$period": 1,
+      "$slots:packed_a": 2,
+      "$slots:packed_b": 2,
+      "$slots:result_tile": 2,
+      "$slots:staged_a": 2,
+      "$slots:staged_b": 2,
+      "copy_batch": 0,
+      "drain_batch": 3,
+      "multiply_batch": 2,
+      "pack_batch_part_0": 1,
+      "pack_batch_part_1": 1
+    },
+    "predicted_us": 45.021389,
+    "schedule": {
+      "blocks": [
+        "copy_batch",
+        "pack_batch_part_0",
+        "pack_batch_part_1",
+        "multiply_batch",
+        "drain_batch"
+      ],
+      "mode": "retimed",
+      "num_stages": 4,
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "stage": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "version": "0.1.16"
+    },
+    "split": true,
+    "trial": "t1"
+  },
+  {
+    "arm": "on",
+    "blocks": [
+      {
+        "after": [],
+        "id": "copy_batch",
+        "implements": [
+          0,
+          1
+        ],
+        "reads": [],
+        "writes": [
+          "staged_a",
+          "staged_b"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_batch",
+        "implements": [],
+        "reads": [
+          "staged_a",
+          "staged_b"
+        ],
+        "writes": [
+          "packed_a",
+          "packed_b"
+        ]
+      },
+      {
+        "after": [],
+        "id": "multiply_batch",
+        "implements": [
+          2,
+          3
+        ],
+        "reads": [
+          "packed_a",
+          "packed_b"
+        ],
+        "writes": [
+          "result_tile"
+        ]
+      },
+      {
+        "after": [],
+        "id": "drain_batch",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "result_tile"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "30f2cabfe6677590bbe32b8a56fea576ebd7c70e12dfb3177f0c712c1627306b",
+    "expected_effects": "00926f96557136a076eddff867d291729338b6f7999bc8cde3de459a86a44ead",
+    "expected_flow": "e6be3b66c4464eca339df696e59b6d3c9c9f2aa602cff2362980344e128552c2",
+    "factor": 2,
+    "id": "S064",
+    "iteration": 70,
+    "offsets": {
+      "copy_batch": 0,
+      "drain_batch": 3,
+      "multiply_batch": 2,
+      "pack_batch_part_0": 1,
+      "pack_batch_part_1": 1
+    },
+    "point": {
+      "$period": 1,
+      "$slots:packed_a": 2,
+      "$slots:packed_b": 2,
+      "$slots:result_tile": 2,
+      "$slots:staged_a": 2,
+      "$slots:staged_b": 2,
+      "copy_batch": 0,
+      "drain_batch": 3,
+      "multiply_batch": 2,
+      "pack_batch_part_0": 1,
+      "pack_batch_part_1": 1
+    },
+    "predicted_us": 64.25876,
+    "schedule": {
+      "blocks": [
+        "copy_batch",
+        "pack_batch_part_0",
+        "pack_batch_part_1",
+        "multiply_batch",
+        "drain_batch"
+      ],
+      "mode": "retimed",
+      "num_stages": 4,
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4
+      ],
+      "stage": [
+        4,
+        4,
+        4,
+        4,
+        4
+      ],
+      "version": "0.1.16"
+    },
+    "split": true,
+    "trial": "t1"
+  },
+  {
+    "arm": "off",
+    "blocks": [
+      {
+        "after": [],
+        "id": "load_weights",
+        "implements": [
+          1
+        ],
+        "reads": [],
+        "writes": [
+          "raw_b"
+        ]
+      },
+      {
+        "after": [
+          "load_weights"
+        ],
+        "id": "load_data",
+        "implements": [
+          0
+        ],
+        "reads": [],
+        "writes": [
+          "raw_a"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_weights",
+        "implements": [],
+        "reads": [
+          "raw_b"
+        ],
+        "writes": [
+          "tile_b"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_data",
+        "implements": [],
+        "reads": [
+          "raw_a"
+        ],
+        "writes": [
+          "tile_a"
+        ]
+      },
+      {
+        "after": [],
+        "id": "matmul",
+        "implements": [
+          2,
+          3
+        ],
+        "reads": [
+          "tile_a",
+          "tile_b"
+        ],
+        "writes": [
+          "tile_y"
+        ]
+      },
+      {
+        "after": [],
+        "id": "write_tile",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "tile_y"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "bf853ca575ea2e94de58c9d2e6cb1c64be0a8b45ef4dac8b1cf496b7c21deb76",
+    "expected_effects": "bda44ad75ece3bc633ef64d38ee1a3bc9efb25dc44c21e768dd29914f39da83e",
+    "expected_flow": "9be48769b17e36f0375dae7ead6d684a62fab874520b6dc24d04d816413e8333",
+    "factor": 4,
+    "id": "S029",
+    "iteration": 71,
+    "offsets": {
+      "load_data": 1,
+      "load_weights": 0,
+      "matmul": 1,
+      "pack_data": 1,
+      "pack_weights": 1,
+      "write_tile": 1
+    },
+    "point": {
+      "$period": 4,
+      "$slots:raw_a": 1,
+      "$slots:raw_b": 1,
+      "$slots:tile_a": 1,
+      "$slots:tile_b": 2,
+      "$slots:tile_y": 1,
+      "load_data": 4,
+      "load_weights": 2,
+      "matmul": 6,
+      "pack_data": 5,
+      "pack_weights": 4,
+      "write_tile": 7
+    },
+    "predicted_us": 48.965677,
+    "schedule": {
+      "blocks": [
+        "load_weights",
+        "load_data",
+        "pack_weights",
+        "pack_data",
+        "matmul",
+        "write_tile"
+      ],
+      "mode": "coissue",
+      "num_stages": 1,
+      "order": [
+        4,
+        0,
+        1,
+        2,
+        3,
+        5
+      ],
+      "stage": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "version": "0.1.16"
+    },
+    "split": false,
+    "trial": "t1"
+  },
+  {
+    "arm": "off",
+    "blocks": [
+      {
+        "after": [],
+        "id": "load_weights",
+        "implements": [
+          1
+        ],
+        "reads": [],
+        "writes": [
+          "raw_b"
+        ]
+      },
+      {
+        "after": [
+          "load_weights"
+        ],
+        "id": "load_data",
+        "implements": [
+          0
+        ],
+        "reads": [],
+        "writes": [
+          "raw_a"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_weights",
+        "implements": [],
+        "reads": [
+          "raw_b"
+        ],
+        "writes": [
+          "tile_b"
+        ]
+      },
+      {
+        "after": [],
+        "id": "pack_data",
+        "implements": [],
+        "reads": [
+          "raw_a"
+        ],
+        "writes": [
+          "tile_a"
+        ]
+      },
+      {
+        "after": [],
+        "id": "matmul",
+        "implements": [
+          2,
+          3
+        ],
+        "reads": [
+          "tile_a",
+          "tile_b"
+        ],
+        "writes": [
+          "tile_y"
+        ]
+      },
+      {
+        "after": [],
+        "id": "write_tile",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "tile_y"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "459c0c8c0afe31ce0366b915cb1622700e20ea80ae455b17c913ead77c6b536e",
+    "expected_effects": "bda44ad75ece3bc633ef64d38ee1a3bc9efb25dc44c21e768dd29914f39da83e",
+    "expected_flow": "72f579c7e9a118e372e5f0e8accffbcabb2d626c677083fb3a0d880a1eda29d6",
+    "factor": 2,
+    "id": "S064",
+    "iteration": 71,
+    "offsets": {
+      "load_data": 1,
+      "load_weights": 0,
+      "matmul": 1,
+      "pack_data": 1,
+      "pack_weights": 1,
+      "write_tile": 1
+    },
+    "point": {
+      "$period": 4,
+      "$slots:raw_a": 1,
+      "$slots:raw_b": 1,
+      "$slots:tile_a": 1,
+      "$slots:tile_b": 2,
+      "$slots:tile_y": 1,
+      "load_data": 4,
+      "load_weights": 2,
+      "matmul": 6,
+      "pack_data": 5,
+      "pack_weights": 4,
+      "write_tile": 7
+    },
+    "predicted_us": 68.47553,
+    "schedule": {
+      "blocks": [
+        "load_weights",
+        "load_data",
+        "pack_weights",
+        "pack_data",
+        "matmul",
+        "write_tile"
+      ],
+      "mode": "coissue",
+      "num_stages": 1,
+      "order": [
+        4,
+        0,
+        1,
+        2,
+        3,
+        5
+      ],
+      "stage": [
+        0,
+        1,
+        1,
+        1,
+        1,
+        1
+      ],
+      "version": "0.1.16"
+    },
+    "split": false,
+    "trial": "t1"
+  },
+  {
+    "arm": "on",
+    "blocks": [
+      {
+        "after": [],
+        "id": "fetch_panels",
+        "implements": [
+          0,
+          1
+        ],
+        "reads": [],
+        "writes": [
+          "stage_a",
+          "stage_b0",
+          "stage_b1"
+        ]
+      },
+      {
+        "after": [],
+        "id": "format_front",
+        "implements": [],
+        "reads": [
+          "stage_a",
+          "stage_b0"
+        ],
+        "writes": [
+          "left_tile",
+          "front_weight"
+        ]
+      },
+      {
+        "after": [],
+        "id": "format_back",
+        "implements": [],
+        "reads": [
+          "stage_b1"
+        ],
+        "writes": [
+          "back_weight"
+        ]
+      },
+      {
+        "after": [],
+        "id": "multiply_front",
+        "implements": [
+          2,
+          3
+        ],
+        "reads": [
+          "left_tile",
+          "front_weight"
+        ],
+        "writes": [
+          "front_result"
+        ]
+      },
+      {
+        "after": [
+          "multiply_front"
+        ],
+        "id": "multiply_back",
+        "implements": [],
+        "reads": [
+          "left_tile",
+          "back_weight"
+        ],
+        "writes": [
+          "back_result"
+        ]
+      },
+      {
+        "after": [],
+        "id": "drain_front",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "front_result"
+        ],
+        "writes": []
+      },
+      {
+        "after": [
+          "drain_front"
+        ],
+        "id": "drain_back",
+        "implements": [],
+        "reads": [
+          "back_result"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "3528bcfdd88232b1e94343b967d4acf033977d88dc6333fb4e6ba65e8a9530f0",
+    "expected_effects": "7cd119dc1da9b0a80b20373b06532dcd93452bd8bdf8284292dfc5b389c43d0f",
+    "expected_flow": "c670a1659a13a28d5c0e4d293f20918271a221ee3fe080ecda8767f5c173c0ec",
+    "factor": 2,
+    "id": "S029",
+    "iteration": 71,
+    "offsets": {
+      "drain_back": 2,
+      "drain_front": 1,
+      "fetch_panels": 0,
+      "format_back": 0,
+      "format_front": 0,
+      "multiply_back": 1,
+      "multiply_front": 1
+    },
+    "point": {
+      "$period": 2,
+      "$slots:back_result": 1,
+      "$slots:back_weight": 2,
+      "$slots:front_result": 1,
+      "$slots:front_weight": 2,
+      "$slots:left_tile": 2,
+      "$slots:stage_a": 1,
+      "$slots:stage_b0": 1,
+      "$slots:stage_b1": 1,
+      "drain_back": 4,
+      "drain_front": 3,
+      "fetch_panels": 0,
+      "format_back": 1,
+      "format_front": 1,
+      "multiply_back": 3,
+      "multiply_front": 2
+    },
+    "predicted_us": 50.387106,
+    "schedule": {
+      "blocks": [
+        "fetch_panels",
+        "format_front",
+        "format_back",
+        "multiply_front",
+        "multiply_back",
+        "drain_front",
+        "drain_back"
+      ],
+      "mode": "retimed",
+      "num_stages": 5,
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "stage": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "version": "0.1.16"
+    },
+    "split": false,
+    "trial": "t1"
+  },
+  {
+    "arm": "on",
+    "blocks": [
+      {
+        "after": [],
+        "id": "fetch_panels",
+        "implements": [
+          0,
+          1
+        ],
+        "reads": [],
+        "writes": [
+          "stage_a",
+          "stage_b0",
+          "stage_b1"
+        ]
+      },
+      {
+        "after": [],
+        "id": "format_front",
+        "implements": [],
+        "reads": [
+          "stage_a",
+          "stage_b0"
+        ],
+        "writes": [
+          "left_tile",
+          "front_weight"
+        ]
+      },
+      {
+        "after": [],
+        "id": "format_back",
+        "implements": [],
+        "reads": [
+          "stage_b1"
+        ],
+        "writes": [
+          "back_weight"
+        ]
+      },
+      {
+        "after": [],
+        "id": "multiply_front",
+        "implements": [
+          2,
+          3
+        ],
+        "reads": [
+          "left_tile",
+          "front_weight"
+        ],
+        "writes": [
+          "front_result"
+        ]
+      },
+      {
+        "after": [
+          "multiply_front"
+        ],
+        "id": "multiply_back",
+        "implements": [],
+        "reads": [
+          "left_tile",
+          "back_weight"
+        ],
+        "writes": [
+          "back_result"
+        ]
+      },
+      {
+        "after": [],
+        "id": "drain_front",
+        "implements": [
+          4
+        ],
+        "reads": [
+          "front_result"
+        ],
+        "writes": []
+      },
+      {
+        "after": [
+          "drain_front"
+        ],
+        "id": "drain_back",
+        "implements": [],
+        "reads": [
+          "back_result"
+        ],
+        "writes": []
+      }
+    ],
+    "body_sha": "5e9fad51faf880dfcf920d06c3ebfa5d76a45a43c70effe15d9d5f47a5b069c5",
+    "expected_effects": "7cd119dc1da9b0a80b20373b06532dcd93452bd8bdf8284292dfc5b389c43d0f",
+    "expected_flow": "02400651bdb0df9d93d15a1a6c93caab4db1321ef3d557ce1c5a6b9c6dab9e1f",
+    "factor": 4,
+    "id": "S064",
+    "iteration": 71,
+    "offsets": {
+      "drain_back": 2,
+      "drain_front": 1,
+      "fetch_panels": 0,
+      "format_back": 0,
+      "format_front": 0,
+      "multiply_back": 1,
+      "multiply_front": 1
+    },
+    "point": {
+      "$period": 2,
+      "$slots:back_result": 1,
+      "$slots:back_weight": 2,
+      "$slots:front_result": 1,
+      "$slots:front_weight": 2,
+      "$slots:left_tile": 2,
+      "$slots:stage_a": 1,
+      "$slots:stage_b0": 1,
+      "$slots:stage_b1": 1,
+      "drain_back": 4,
+      "drain_front": 3,
+      "fetch_panels": 0,
+      "format_back": 1,
+      "format_front": 1,
+      "multiply_back": 3,
+      "multiply_front": 2
+    },
+    "predicted_us": 172.218319,
+    "schedule": {
+      "blocks": [
+        "fetch_panels",
+        "format_front",
+        "format_back",
+        "multiply_front",
+        "multiply_back",
+        "drain_front",
+        "drain_back"
+      ],
+      "mode": "retimed",
+      "num_stages": 5,
+      "order": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "stage": [
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "version": "0.1.16"
+    },
+    "split": false,
+    "trial": "t1"
+  }
+]

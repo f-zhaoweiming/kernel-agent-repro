@@ -1,0 +1,953 @@
+{
+  "off/69": {
+    "body": "constexpr int KA_LANE_MODE = 0;\nconstexpr int KA_STAGE_PAD = 0;\nconstexpr int m = Y0_D1, n = Y0_D2, k = X0_D2;\nstruct HalfTag { using Type = float16; };\nstruct FloatTag { using Type = float; };\nauto run = [&](auto tag) {\n    using T = typename decltype(tag)::Type;\n    using G = typename ndarray_trait<GLOBAL_MEMORY, T>::TV;\n    using Stage = typename ndarray_trait<UNISRAM_1D, T>::TV;\n    using Left = typename ndarray_trait<L1D, T>::TV;\n    using Right = typename ndarray_trait<L1W, T>::TV;\n    using Result = typename ndarray_trait<UNISRAM_2D, float>::TV;\n    constexpr bool half = sizeof(T) == 2;\n    constexpr int group = half ? 4 : 2;\n    constexpr int lanes = half ? 7 + KA_LANE_MODE : 6 - KA_LANE_MODE;\n    constexpr int max_rows = m + 4 * (group - 1);\n    constexpr unsigned long base = 16384UL;\n    constexpr unsigned long pad = KA_STAGE_PAD * 1024UL;\n    constexpr unsigned long a_pitch = max_rows * k * sizeof(T) + pad;\n    constexpr unsigned long b_pitch = (n + 4) * k * sizeof(T) + pad;\n    constexpr unsigned long c_pitch = ((max_rows + 15) / 16) * 16 * ((n + 63) / 64) * 64UL * sizeof(float) + 1536UL + pad;\n    constexpr unsigned long left_pitch = half ? 49152UL : 65536UL;\n    constexpr unsigned long right_pitch = half ? 49152UL : 98304UL;\n    constexpr unsigned long a_span = KA_SLOTS(a_raw) * a_pitch;\n    constexpr unsigned long b_span = KA_SLOTS(b_raw) * b_pitch;\n    constexpr unsigned long c_span = KA_SLOTS(product) * c_pitch;\n    constexpr unsigned long left_span = KA_SLOTS(a_packed) * left_pitch;\n    constexpr unsigned long right_span = KA_SLOTS(b_packed) * right_pitch;\n    static_assert(Y0_D0 % group == 0 && m % 4 == 0 && n % 4 == 0 && k == 64);\n    static_assert(base + lanes * (a_span + b_span + c_span) <= 1605632UL);\n    static_assert(base + lanes * left_span <= 786432UL && base + lanes * right_span <= 1310720UL);\n    const int lane = core_id();\n    if (lane >= lanes) return;\n    const int units = cluster_num(), workers = lanes * units;\n    const int first = lane * units + cluster_id();\n    const int count = group * ((Y0_D0 / group + workers - 1 - first) / workers);\n    const unsigned long local = base + lane * (a_span + b_span + c_span);\n    const unsigned long a_base = half ? local : base + lane * a_span;\n    const unsigned long b_base = half ? local + a_span : base + lanes * a_span + lane * b_span;\n    const unsigned long c_base = half ? local + a_span + b_span : base + lanes * (a_span + b_span) + lane * c_span;\n    auto raw_a = [&](int slot) { return reinterpret_cast<Stage*>(a_base + slot * a_pitch); };\n    auto raw_b = [&](int slot) { return reinterpret_cast<Stage*>(b_base + slot * b_pitch); };\n    auto left = [&](int slot) { return reinterpret_cast<Left*>(base + lane * left_span + slot * left_pitch); };\n    auto right = [&](int slot) { return reinterpret_cast<Right*>(base + lane * right_span + slot * right_pitch); };\n    auto result = [&](int slot) { return reinterpret_cast<Result*>(c_base + slot * c_pitch); };\n    auto batch_at = [&](int item) {\n        return (first + (item / group) * workers + 1) * group - 1 - (item & (group - 1));\n    };\n    auto rows_at = [&](int item) { return m + 4 * ((item + 1) & (group - 1)); };\n    KA_GRAPH();\n};\nif constexpr (sizeof(X0_T) == 2) run(HalfTag{});\nelse run(FloatTag{});",
+    "clusters": 12,
+    "cores": 8,
+    "engine": "sdnn",
+    "graph": {
+      "blocks": [
+        {
+          "after": [],
+          "code": "const int rows = rows_at(KA_ITER);\nconst auto* src = reinterpret_cast<const G*>(x0 + batch_at(KA_ITER) * X0_S0 - (rows - m) * X0_S1);\ndmai_2d<T, T>(src, raw_a(KA_SLOT(a_raw)), 0, rows / 4, 0, 4 * k, 4 * k);",
+          "id": "load_left",
+          "implements": [
+            0
+          ],
+          "reads": [],
+          "writes": [
+            "a_raw"
+          ]
+        },
+        {
+          "after": [],
+          "code": "const auto* src = reinterpret_cast<const G*>(x1 + batch_at(KA_ITER) * X1_S0);\ndmai_2d<T, T>(src, raw_b(KA_SLOT(b_raw)), 0, n / 4, 0, 4 * k, 4 * k);",
+          "id": "load_weight",
+          "implements": [
+            1
+          ],
+          "reads": [],
+          "writes": [
+            "b_raw"
+          ]
+        },
+        {
+          "after": [],
+          "code": "ds_shuffle_batch<L1D, T>(raw_a(KA_SLOT(a_raw)), left(KA_SLOT(a_packed)), rows_at(KA_ITER), k);",
+          "id": "pack_left",
+          "reads": [
+            "a_raw"
+          ],
+          "writes": [
+            "a_packed"
+          ]
+        },
+        {
+          "after": [],
+          "code": "ds_shuffle_coa<L1W, T>(raw_b(KA_SLOT(b_raw)), right(KA_SLOT(b_packed)), k, n);",
+          "id": "pack_weight",
+          "reads": [
+            "b_raw"
+          ],
+          "writes": [
+            "b_packed"
+          ]
+        },
+        {
+          "after": [],
+          "code": "mac_mm<T, float>(left(KA_SLOT(a_packed)), right(KA_SLOT(b_packed)), result(KA_SLOT(product)), rows_at(KA_ITER), n, k, 1.0f, 1.0f);",
+          "id": "multiply",
+          "implements": [
+            2,
+            3
+          ],
+          "reads": [
+            "a_packed",
+            "b_packed"
+          ],
+          "writes": [
+            "product"
+          ]
+        },
+        {
+          "after": [],
+          "code": "const int rows = rows_at(KA_ITER);\nauto* dst = reinterpret_cast<G*>(y0 + batch_at(KA_ITER) * Y0_S0 - (rows - m) * Y0_S1);\ndmao_2d_new<UNISRAM_2D, GLOBAL_MEMORY, float, T>(result(KA_SLOT(product)), dst, 0, rows, 0, n, Y0_S1);",
+          "id": "store",
+          "implements": [
+            4
+          ],
+          "reads": [
+            "product"
+          ],
+          "writes": []
+        }
+      ],
+      "fence": "sdnn_xfence();",
+      "loop": {
+        "buffers": [
+          {
+            "id": "a_raw",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "b_raw",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "a_packed",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "b_packed",
+            "slots": [
+              2
+            ]
+          },
+          {
+            "id": "product",
+            "slots": [
+              1
+            ]
+          }
+        ],
+        "carries": [
+          [
+            "pack_left",
+            "load_left",
+            1
+          ],
+          [
+            "pack_weight",
+            "load_weight",
+            1
+          ],
+          [
+            "multiply",
+            "pack_left",
+            1
+          ],
+          [
+            "multiply",
+            "pack_weight",
+            2
+          ],
+          [
+            "store",
+            "multiply",
+            1
+          ]
+        ],
+        "count": "count",
+        "num_stages": [
+          2,
+          3,
+          1
+        ]
+      }
+    },
+    "space": {
+      "KA_LANE_MODE": [
+        0,
+        1
+      ],
+      "KA_STAGE_PAD": [
+        0,
+        1
+      ],
+      "launches": [
+        [
+          12,
+          8
+        ]
+      ]
+    }
+  },
+  "off/70": {
+    "body": "constexpr int KA_BURST = 1;\nconstexpr int KA_DENSITY = 0;\nconstexpr int KA_BATCH_MULT = 1;\nconstexpr int m = Y0_D1, n = Y0_D2, k = X0_D2;\nstruct HalfTag { using Type = float16; };\nstruct FloatTag { using Type = float; };\nauto run = [&](auto tag) {\n    using T = typename decltype(tag)::Type;\n    using Global = typename ndarray_trait<GLOBAL_MEMORY, T>::TV;\n    using Stage = typename ndarray_trait<UNISRAM_1D, T>::TV;\n    using Left = typename ndarray_trait<L1D, T>::TV;\n    using Right = typename ndarray_trait<L1W, T>::TV;\n    using Result = typename ndarray_trait<UNISRAM_2D, float>::TV;\n    constexpr bool half = sizeof(T) == 2;\n    constexpr int group = half ? 4 : 2;\n    constexpr int lanes = half ? 6 + KA_DENSITY : (KA_DENSITY == 2 ? 5 : 6 + KA_DENSITY);\n    constexpr int groups = Y0_D0 / group;\n    constexpr int max_rows = m + 4 * (group - 1);\n    constexpr unsigned long base = 16384UL;\n    constexpr unsigned long a_pitch = max_rows * k * sizeof(T);\n    constexpr unsigned long b_pitch = (n + 4) * k * sizeof(T);\n    constexpr unsigned long c_pitch = ((max_rows + 15) / 16) * 16 * ((n + 63) / 64) * 64UL * sizeof(float) + 1536UL;\n    constexpr unsigned long left_pitch = half ? 49152UL : 65536UL;\n    constexpr unsigned long right_pitch = half ? 49152UL : 98304UL;\n    constexpr unsigned long a_span = KA_SLOTS(raw_left) * a_pitch;\n    constexpr unsigned long b_span = KA_SLOTS(raw_right) * b_pitch;\n    constexpr unsigned long c_span = KA_SLOTS(tile_y) * c_pitch;\n    constexpr unsigned long lane_bytes = a_span + b_span + c_span;\n    static_assert(Y0_D0 % group == 0 && (groups & (groups - 1)) == 0 && (KA_BATCH_MULT & 1) == 1);\n    static_assert(m % 4 == 0 && n % 4 == 0 && k == 64);\n    static_assert(base + lanes * lane_bytes <= 1605632UL);\n    static_assert(base + lanes * left_pitch <= 786432UL && base + lanes * right_pitch <= 1310720UL);\n    const int lane = core_id();\n    if (lane >= lanes) return;\n    const int units = cluster_num(), workers = units * lanes;\n    const int first = lane * units + cluster_id();\n    const int count = group * ((groups + workers - 1 - first) / workers);\n    if (count <= 0) return;\n    const unsigned long local = base + lane * lane_bytes;\n    const unsigned long a_address = half ? local : base + lane * a_span;\n    const unsigned long b_address = half ? local + a_span : base + lanes * a_span + lane * b_span;\n    const unsigned long c_address = half ? local + a_span + b_span : base + lanes * (a_span + b_span) + lane * c_span;\n    auto raw_a = [&](int slot) { return reinterpret_cast<Stage*>(a_address + slot * a_pitch); };\n    auto raw_b = [&](int slot) { return reinterpret_cast<Stage*>(b_address + slot * b_pitch); };\n    auto result = [&](int slot) { return reinterpret_cast<Result*>(c_address + slot * c_pitch); };\n    auto* left = reinterpret_cast<Left*>(base + lane * left_pitch);\n    auto* right = reinterpret_cast<Right*>(base + lane * right_pitch);\n    auto batch_at = [&](int item) {\n        const int job = first + (item / group) * workers;\n        const int batch_group = (KA_BATCH_MULT * job) & (groups - 1);\n        return (batch_group + 1) * group - 1 - (item & (group - 1));\n    };\n    auto rows_at = [&](int item) { return m + 4 * ((item + 1) & (group - 1)); };\n    auto load_a = [&](int item, Stage* stage) {\n        const int rows = rows_at(item);\n        const int lines = KA_BURST == 1 ? 4 : rows / 4;\n        const int width = rows * k / lines;\n        const auto* src = reinterpret_cast<const Global*>(x0 + batch_at(item) * X0_S0 - (rows - m) * X0_S1);\n        dmai_2d<T, T>(src, stage, 0, lines, 0, width, width);\n    };\n    auto load_b = [&](int item, Stage* stage) {\n        constexpr int lines = KA_BURST == 1 ? 4 : n / 4;\n        constexpr int width = n * k / lines;\n        const auto* src = reinterpret_cast<const Global*>(x1 + batch_at(item) * X1_S0);\n        dmai_2d<T, T>(src, stage, 0, lines, 0, width, width);\n    };\n    auto pack = [&](int item, Stage* a, Stage* b) {\n        ds_shuffle_batch<L1D, T>(a, left, rows_at(item), k);\n        ds_shuffle_coa<L1W, T>(b, right, k, n);\n    };\n    load_b(0, raw_b(0));\n    load_a(0, raw_a(0));\n    sdnn_xfence();\n    pack(0, raw_a(0), raw_b(0));\n    sdnn_xfence();\n    KA_GRAPH();\n};\nif constexpr (sizeof(X0_T) == 2) run(HalfTag{});\nelse run(FloatTag{});",
+    "clusters": 12,
+    "cores": 8,
+    "engine": "sdnn",
+    "graph": {
+      "blocks": [
+        {
+          "after": [],
+          "code": "const int next = KA_ITER + 1;\nif (next < count) load_b(next, raw_b(KA_SLOT(raw_right)));\nmac_mm<T, float>(left, right, result(KA_SLOT(tile_y)), rows_at(KA_ITER), n, k, 1.0f, 1.0f);\nif (next < count) load_a(next, raw_a(KA_SLOT(raw_left)));",
+          "id": "issue",
+          "implements": [
+            0,
+            1,
+            2,
+            3
+          ],
+          "reads": [],
+          "writes": [
+            "raw_left",
+            "raw_right",
+            "tile_y"
+          ]
+        },
+        {
+          "after": [],
+          "code": "const int rows = rows_at(KA_ITER);\nauto* dst = reinterpret_cast<Global*>(y0 + batch_at(KA_ITER) * Y0_S0 - (rows - m) * Y0_S1);\ndmao_2d_new<UNISRAM_2D, GLOBAL_MEMORY, float, T>(result(KA_SLOT(tile_y)), dst, 0, rows, 0, n, Y0_S1);\nconst int next = KA_ITER + 1;\nif (next < count) pack(next, raw_a(KA_SLOT(raw_left)), raw_b(KA_SLOT(raw_right)));",
+          "id": "retire",
+          "implements": [
+            4
+          ],
+          "reads": [
+            "raw_left",
+            "raw_right",
+            "tile_y"
+          ],
+          "writes": []
+        }
+      ],
+      "fence": "sdnn_xfence();",
+      "loop": {
+        "buffers": [
+          {
+            "id": "raw_left",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "raw_right",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "tile_y",
+            "slots": [
+              1
+            ]
+          }
+        ],
+        "carries": [
+          [
+            "retire",
+            "issue",
+            1
+          ]
+        ],
+        "count": "count",
+        "num_stages": [
+          1,
+          2
+        ]
+      }
+    },
+    "space": {
+      "KA_BATCH_MULT": [
+        1,
+        5
+      ],
+      "KA_BURST": [
+        1,
+        0
+      ],
+      "KA_DENSITY": [
+        0,
+        1,
+        2
+      ],
+      "launches": [
+        [
+          12,
+          8
+        ]
+      ]
+    }
+  },
+  "off/71": {
+    "body": "constexpr int KA_LANE_CUT = 0;\nconstexpr int KA_BLOCKED = 0;\nconstexpr int KA_LONG_LINES = 1;\nconstexpr int m = Y0_D1, n = Y0_D2, k = X0_D2;\nstruct HalfTag { using Type = float16; };\nstruct FloatTag { using Type = float; };\nauto run = [&](auto tag) {\n    using T = typename decltype(tag)::Type;\n    using G = typename ndarray_trait<GLOBAL_MEMORY, T>::TV;\n    using Stage = typename ndarray_trait<UNISRAM_1D, T>::TV;\n    using Left = typename ndarray_trait<L1D, T>::TV;\n    using Right = typename ndarray_trait<L1W, T>::TV;\n    using Result = typename ndarray_trait<UNISRAM_2D, float>::TV;\n    constexpr bool half = sizeof(T) == 2;\n    constexpr int group = half ? 4 : 2;\n    constexpr int groups = Y0_D0 / group;\n    constexpr int lanes = (half ? 8 : 6) - KA_LANE_CUT;\n    constexpr unsigned long base = 16384UL;\n    constexpr unsigned long a_pitch = (m + 4 * (group - 1)) * k * sizeof(T);\n    constexpr unsigned long b_pitch = 192UL * k * sizeof(T);\n    constexpr unsigned long y_pitch = half ? 147456UL : 151552UL;\n    constexpr unsigned long left_pitch = half ? 49152UL : 65536UL;\n    constexpr unsigned long right_pitch = half ? 49152UL : 98304UL;\n    constexpr unsigned long a_span = a_pitch * KA_SLOTS(raw_a);\n    constexpr unsigned long b_span = b_pitch * KA_SLOTS(raw_b);\n    constexpr unsigned long y_span = y_pitch * KA_SLOTS(tile_y);\n    constexpr unsigned long left_span = left_pitch * KA_SLOTS(tile_a);\n    constexpr unsigned long right_span = right_pitch * KA_SLOTS(tile_b);\n    static_assert(m == 172 && n == 172 && k == 64 && Y0_D0 % group == 0);\n    static_assert(base + lanes * (a_span + b_span + y_span) <= 1605632UL);\n    static_assert(base + lanes * left_span <= 786432UL);\n    static_assert(base + lanes * right_span <= 1310720UL);\n    const int lane = core_id();\n    if (lane >= lanes) return;\n    const int units = cluster_num(), unit = cluster_id();\n    const int unit_groups = (groups + units - 1 - unit) / units;\n    const int remainder = groups % units;\n    const int unit_begin = unit * (groups / units) + (unit < remainder ? unit : remainder);\n    const int count = group * ((unit_groups + lanes - 1 - lane) / lanes);\n    if (count == 0) return;\n    const unsigned long local = base + lane * (a_span + b_span + y_span);\n    const unsigned long a_addr = half ? local : base + lane * a_span;\n    const unsigned long b_addr = half ? local + a_span : base + lanes * a_span + lane * b_span;\n    const unsigned long y_addr = half ? local + a_span + b_span : base + lanes * (a_span + b_span) + lane * y_span;\n    auto raw_a_at = [&](int slot) { return reinterpret_cast<Stage*>(a_addr + slot * a_pitch); };\n    auto raw_b_at = [&](int slot) { return reinterpret_cast<Stage*>(b_addr + slot * b_pitch); };\n    auto left_at = [&](int slot) { return reinterpret_cast<Left*>(base + lane * left_span + slot * left_pitch); };\n    auto right_at = [&](int slot) { return reinterpret_cast<Right*>(base + lane * right_span + slot * right_pitch); };\n    auto result_at = [&](int slot) { return reinterpret_cast<Result*>(y_addr + slot * y_pitch); };\n    auto batch_at = [&](int item) {\n        const int job = lane + (item / group) * lanes;\n        const int batch_group = KA_BLOCKED == 0 ? job * units + unit : unit_begin + job;\n        return (batch_group + 1) * group - 1 - (item & (group - 1));\n    };\n    auto prefix = [&](int batch) { return 4 * ((Y0_D0 - batch) & (group - 1)); };\n    KA_GRAPH();\n};\nif constexpr (sizeof(X0_T) == 2) run(HalfTag{});\nelse run(FloatTag{});",
+    "clusters": 12,
+    "cores": 8,
+    "engine": "sdnn",
+    "graph": {
+      "blocks": [
+        {
+          "after": [],
+          "code": "const int batch = batch_at(KA_ITER);\nconstexpr int lines = KA_LONG_LINES == 1 ? 4 : n / 4;\nconstexpr int width = n * k / lines;\nconst auto* src = reinterpret_cast<const G*>(x1 + batch * X1_S0);\ndmai_2d<T, T>(src, raw_b_at(KA_SLOT(raw_b)), 0, lines, 0, width, width);",
+          "id": "load_weights",
+          "implements": [
+            1
+          ],
+          "reads": [],
+          "writes": [
+            "raw_b"
+          ]
+        },
+        {
+          "after": [
+            "load_weights"
+          ],
+          "code": "const int batch = batch_at(KA_ITER);\nconst int pad = prefix(batch), rows = m + pad;\nconst int lines = KA_LONG_LINES == 1 ? 4 : rows / 4;\nconst int width = rows * k / lines;\nconst auto* src = reinterpret_cast<const G*>(x0 + batch * X0_S0 - pad * X0_S1);\ndmai_2d<T, T>(src, raw_a_at(KA_SLOT(raw_a)), 0, lines, 0, width, width);",
+          "id": "load_data",
+          "implements": [
+            0
+          ],
+          "reads": [],
+          "writes": [
+            "raw_a"
+          ]
+        },
+        {
+          "after": [],
+          "code": "ds_shuffle_coa<L1W, T>(raw_b_at(KA_SLOT(raw_b)), right_at(KA_SLOT(tile_b)), k, n);",
+          "id": "pack_weights",
+          "reads": [
+            "raw_b"
+          ],
+          "writes": [
+            "tile_b"
+          ]
+        },
+        {
+          "after": [],
+          "code": "const int rows = m + prefix(batch_at(KA_ITER));\nds_shuffle_batch<L1D, T>(raw_a_at(KA_SLOT(raw_a)), left_at(KA_SLOT(tile_a)), rows, k);",
+          "id": "pack_data",
+          "reads": [
+            "raw_a"
+          ],
+          "writes": [
+            "tile_a"
+          ]
+        },
+        {
+          "after": [],
+          "code": "const int rows = m + prefix(batch_at(KA_ITER));\nmac_mm<T, float>(left_at(KA_SLOT(tile_a)), right_at(KA_SLOT(tile_b)), result_at(KA_SLOT(tile_y)), rows, n, k, 1.0f, 1.0f);",
+          "id": "matmul",
+          "implements": [
+            2,
+            3
+          ],
+          "reads": [
+            "tile_a",
+            "tile_b"
+          ],
+          "writes": [
+            "tile_y"
+          ]
+        },
+        {
+          "after": [],
+          "code": "const int batch = batch_at(KA_ITER);\nconst int pad = prefix(batch);\nauto* dst = reinterpret_cast<G*>(y0 + batch * Y0_S0 - pad * Y0_S1);\ndmao_2d_new<UNISRAM_2D, GLOBAL_MEMORY, float, T>(result_at(KA_SLOT(tile_y)), dst, 0, m + pad, 0, n, Y0_S1);",
+          "id": "write_tile",
+          "implements": [
+            4
+          ],
+          "reads": [
+            "tile_y"
+          ],
+          "writes": []
+        }
+      ],
+      "fence": "sdnn_xfence();",
+      "loop": {
+        "buffers": [
+          {
+            "id": "raw_a",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "raw_b",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "tile_a",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "tile_b",
+            "slots": [
+              2
+            ]
+          },
+          {
+            "id": "tile_y",
+            "slots": [
+              1
+            ]
+          }
+        ],
+        "carries": [
+          [
+            "write_tile",
+            "matmul",
+            1
+          ]
+        ],
+        "count": "count",
+        "num_stages": [
+          1,
+          3
+        ]
+      }
+    },
+    "space": {
+      "KA_BLOCKED": [
+        0,
+        1
+      ],
+      "KA_LANE_CUT": [
+        0,
+        1
+      ],
+      "KA_LONG_LINES": [
+        1,
+        0
+      ],
+      "launches": [
+        [
+          12,
+          8
+        ]
+      ]
+    }
+  },
+  "on/69": {
+    "body": "constexpr int KA_LANE_TRIM = 0;\nconstexpr int KA_LAYOUT = 0;\nconstexpr int m = Y0_D1, n = Y0_D2, k = X0_D2;\nstruct HalfTag { using Type = float16; };\nstruct FloatTag { using Type = float; };\nauto run = [&](auto tag) {\n    using T = typename decltype(tag)::Type;\n    using G = typename ndarray_trait<GLOBAL_MEMORY, T>::TV;\n    using Stage = typename ndarray_trait<UNISRAM_1D, T>::TV;\n    using Left = typename ndarray_trait<L1D, T>::TV;\n    using Right = typename ndarray_trait<L1W, T>::TV;\n    using Result = typename ndarray_trait<UNISRAM_2D, float>::TV;\n    constexpr bool half = sizeof(T) == 2;\n    constexpr int group = half ? 4 : 2;\n    constexpr int lanes = (half ? 7 : 6) - KA_LANE_TRIM;\n    constexpr int max_rows = m + 4 * (group - 1);\n    constexpr bool stage_major = KA_LAYOUT == 0 ? !half : half;\n    constexpr unsigned long base = 16384UL;\n    constexpr unsigned long a_pitch = max_rows * k * sizeof(T);\n    constexpr unsigned long b_pitch = (n + 4) * k * sizeof(T);\n    constexpr unsigned long c_pitch = ((max_rows + 15) / 16) * 16 * ((n + 63) / 64) * 64UL * sizeof(float) + 1536UL;\n    constexpr unsigned long left_pitch = half ? 49152UL : 65536UL;\n    constexpr unsigned long right_pitch = half ? 49152UL : 98304UL;\n    constexpr unsigned long a_span = KA_SLOTS(a_raw) * a_pitch;\n    constexpr unsigned long b_span = KA_SLOTS(b_raw) * b_pitch;\n    constexpr unsigned long c_span = KA_SLOTS(accumulator) * c_pitch;\n    constexpr unsigned long left_span = KA_SLOTS(a_mac) * left_pitch;\n    constexpr unsigned long right_span = KA_SLOTS(b_mac) * right_pitch;\n    static_assert(Y0_D0 % group == 0 && m % 4 == 0 && n % 4 == 0 && k == 64);\n    static_assert(base + lanes * (a_span + b_span + c_span) <= 1605632UL);\n    static_assert(base + lanes * left_span <= 786432UL && base + lanes * right_span <= 1310720UL);\n    const int lane = core_id();\n    if (lane >= lanes) return;\n    const int units = cluster_num(), workers = lanes * units;\n    const int first = lane * units + cluster_id();\n    const int count = group * ((Y0_D0 / group + workers - 1 - first) / workers);\n    const unsigned long local = base + lane * (a_span + b_span + c_span);\n    const unsigned long a_base = stage_major ? base + lane * a_span : local;\n    const unsigned long b_base = stage_major ? base + lanes * a_span + lane * b_span : local + a_span;\n    const unsigned long c_base = stage_major ? base + lanes * (a_span + b_span) + lane * c_span : local + a_span + b_span;\n    auto a_at = [&](int s) { return reinterpret_cast<Stage*>(a_base + s * a_pitch); };\n    auto b_at = [&](int s) { return reinterpret_cast<Stage*>(b_base + s * b_pitch); };\n    auto left_at = [&](int s) { return reinterpret_cast<Left*>(base + lane * left_span + s * left_pitch); };\n    auto right_at = [&](int s) { return reinterpret_cast<Right*>(base + lane * right_span + s * right_pitch); };\n    auto c_at = [&](int s) { return reinterpret_cast<Result*>(c_base + s * c_pitch); };\n    auto batch_at = [&](int item) {\n        return (first + (item / group) * workers + 1) * group - 1 - (item & (group - 1));\n    };\n    auto pad_at = [&](int item) { return 4 * ((item + 1) & (group - 1)); };\n    KA_GRAPH();\n};\nif constexpr (sizeof(X0_T) == 2) run(HalfTag{});\nelse run(FloatTag{});",
+    "clusters": 12,
+    "cores": 8,
+    "engine": "sdnn",
+    "graph": {
+      "blocks": [
+        {
+          "after": [],
+          "code": "const auto* src = reinterpret_cast<const G*>(x1 + batch_at(KA_ITER) * X1_S0);\ndmai_2d<T, T>(src, b_at(KA_SLOT(b_raw)), 0, n / 4, 0, 4 * k, 4 * k);",
+          "id": "load_right",
+          "implements": [
+            1
+          ],
+          "reads": [],
+          "writes": [
+            "b_raw"
+          ]
+        },
+        {
+          "after": [
+            "load_right"
+          ],
+          "code": "const int pad = pad_at(KA_ITER);\nconst auto* src = reinterpret_cast<const G*>(x0 + batch_at(KA_ITER) * X0_S0 - pad * X0_S1);\ndmai_2d<T, T>(src, a_at(KA_SLOT(a_raw)), 0, (m + pad) / 4, 0, 4 * k, 4 * k);",
+          "id": "load_left",
+          "implements": [
+            0
+          ],
+          "reads": [],
+          "writes": [
+            "a_raw"
+          ]
+        },
+        {
+          "after": [],
+          "code": "ds_shuffle_coa<L1W, T>(b_at(KA_SLOT(b_raw)), right_at(KA_SLOT(b_mac)), k, n);",
+          "id": "pack_right",
+          "reads": [
+            "b_raw"
+          ],
+          "writes": [
+            "b_mac"
+          ]
+        },
+        {
+          "after": [
+            "pack_right"
+          ],
+          "code": "ds_shuffle_batch<L1D, T>(a_at(KA_SLOT(a_raw)), left_at(KA_SLOT(a_mac)), m + pad_at(KA_ITER), k);",
+          "id": "pack_left",
+          "reads": [
+            "a_raw"
+          ],
+          "writes": [
+            "a_mac"
+          ]
+        },
+        {
+          "after": [],
+          "code": "mac_mm<T, float>(left_at(KA_SLOT(a_mac)), right_at(KA_SLOT(b_mac)), c_at(KA_SLOT(accumulator)), m + pad_at(KA_ITER), n, k, 1.0f, 1.0f);",
+          "id": "multiply",
+          "implements": [
+            2,
+            3
+          ],
+          "reads": [
+            "a_mac",
+            "b_mac"
+          ],
+          "writes": [
+            "accumulator"
+          ]
+        },
+        {
+          "after": [],
+          "code": "const int pad = pad_at(KA_ITER);\nauto* dst = reinterpret_cast<G*>(y0 + batch_at(KA_ITER) * Y0_S0 - pad * Y0_S1);\ndmao_2d_new<UNISRAM_2D, GLOBAL_MEMORY, float, T>(c_at(KA_SLOT(accumulator)), dst, 0, m + pad, 0, n, Y0_S1);",
+          "id": "write_output",
+          "implements": [
+            4
+          ],
+          "reads": [
+            "accumulator"
+          ],
+          "writes": []
+        }
+      ],
+      "fence": "sdnn_xfence();",
+      "loop": {
+        "buffers": [
+          {
+            "id": "a_raw",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "b_raw",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "a_mac",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "b_mac",
+            "slots": [
+              2
+            ]
+          },
+          {
+            "id": "accumulator",
+            "slots": [
+              1
+            ]
+          }
+        ],
+        "carries": [
+          [
+            "pack_left",
+            "load_left",
+            1
+          ],
+          [
+            "pack_right",
+            "load_right",
+            1
+          ],
+          [
+            "multiply",
+            "pack_left",
+            1
+          ],
+          [
+            "multiply",
+            "pack_right",
+            2
+          ],
+          [
+            "write_output",
+            "multiply",
+            1
+          ]
+        ],
+        "count": "count",
+        "num_stages": [
+          3,
+          2,
+          4
+        ]
+      }
+    },
+    "space": {
+      "KA_LANE_TRIM": [
+        0,
+        1
+      ],
+      "KA_LAYOUT": [
+        0,
+        1
+      ],
+      "launches": [
+        [
+          12,
+          8
+        ],
+        [
+          11,
+          8
+        ]
+      ]
+    }
+  },
+  "on/70": {
+    "body": "constexpr int KA_RING_LAYOUT = 0;\nconstexpr int KA_INPUT_ORDER = 0;\nconstexpr int m = Y0_D1, n = Y0_D2, k = X0_D2;\nstruct HalfTag { using Type = float16; };\nstruct FloatTag { using Type = float; };\nauto run = [&](auto tag) {\n    using T = typename decltype(tag)::Type;\n    using Global = typename ndarray_trait<GLOBAL_MEMORY, T>::TV;\n    using Raw = typename ndarray_trait<UNISRAM_1D, T>::TV;\n    using Left = typename ndarray_trait<L1D, T>::TV;\n    using Right = typename ndarray_trait<L1W, T>::TV;\n    using Result = typename ndarray_trait<UNISRAM_2D, float>::TV;\n    constexpr bool half = sizeof(T) == 2;\n    constexpr bool stage_major = KA_RING_LAYOUT == 0 ? !half : half;\n    constexpr int group = half ? 4 : 2;\n    constexpr int lanes = half ? 4 : 3;\n    constexpr int max_rows = m + 4 * (group - 1);\n    constexpr unsigned long base = 16384UL;\n    constexpr unsigned long a_pitch = max_rows * k * sizeof(T);\n    constexpr unsigned long b_pitch = (n + 4) * k * sizeof(T);\n    constexpr unsigned long c_pitch = ((max_rows + 15) / 16) * 16 * ((n + 63) / 64) * 64UL * sizeof(float) + 1536UL;\n    constexpr unsigned long left_pitch = half ? 49152UL : 65536UL;\n    constexpr unsigned long right_pitch = half ? 49152UL : 98304UL;\n    constexpr unsigned long a_span = KA_SLOTS(staged_a) * a_pitch;\n    constexpr unsigned long b_span = KA_SLOTS(staged_b) * b_pitch;\n    constexpr unsigned long left_span = KA_SLOTS(packed_a) * left_pitch;\n    constexpr unsigned long right_span = KA_SLOTS(packed_b) * right_pitch;\n    constexpr unsigned long c_span = KA_SLOTS(result_tile) * c_pitch;\n    static_assert(Y0_D0 % group == 0 && m % 4 == 0 && n % 4 == 0 && k == 64);\n    static_assert(base + lanes * (a_span + b_span + c_span) <= 1605632UL);\n    static_assert(base + lanes * left_span <= 786432UL);\n    static_assert(base + lanes * right_span <= 1310720UL);\n    const int lane = core_id();\n    if (lane >= lanes) return;\n    const int units = cluster_num();\n    const int workers = units * lanes;\n    const int first = lane * units + cluster_id();\n    const int count = group * ((Y0_D0 / group + workers - 1 - first) / workers);\n    const unsigned long local = base + lane * (a_span + b_span + c_span);\n    const unsigned long a_base = stage_major ? base + lane * a_span : local;\n    const unsigned long b_base = stage_major ? base + lanes * a_span + lane * b_span : local + a_span;\n    const unsigned long c_base = stage_major ? base + lanes * (a_span + b_span) + lane * c_span : local + a_span + b_span;\n    auto raw_a = [&](int slot) { return reinterpret_cast<Raw*>(a_base + slot * a_pitch); };\n    auto raw_b = [&](int slot) { return reinterpret_cast<Raw*>(b_base + slot * b_pitch); };\n    auto left = [&](int slot) { return reinterpret_cast<Left*>(base + lane * left_span + slot * left_pitch); };\n    auto right = [&](int slot) { return reinterpret_cast<Right*>(base + lane * right_span + slot * right_pitch); };\n    auto result = [&](int slot) { return reinterpret_cast<Result*>(c_base + slot * c_pitch); };\n    auto batch_at = [&](int item) {\n        return (first + (item / group) * workers + 1) * group - 1 - (item & (group - 1));\n    };\n    auto prefix_at = [&](int item) { return 4 * ((item + 1) & (group - 1)); };\n    KA_GRAPH();\n};\nif constexpr (sizeof(X0_T) == 2) run(HalfTag{});\nelse run(FloatTag{});",
+    "clusters": 12,
+    "cores": 8,
+    "engine": "sdnn",
+    "graph": {
+      "blocks": [
+        {
+          "after": [],
+          "code": "const int batch = batch_at(KA_ITER);\nconst int prefix = prefix_at(KA_ITER);\nconst auto* a = reinterpret_cast<const Global*>(x0 + batch * X0_S0 - prefix * X0_S1);\nconst auto* b = reinterpret_cast<const Global*>(x1 + batch * X1_S0);\nif constexpr (KA_INPUT_ORDER == 0) dmai_2d<T, T>(b, raw_b(KA_SLOT(staged_b)), 0, n / 4, 0, 4 * k, 4 * k);\ndmai_2d<T, T>(a, raw_a(KA_SLOT(staged_a)), 0, (m + prefix) / 4, 0, 4 * k, 4 * k);\nif constexpr (KA_INPUT_ORDER == 1) dmai_2d<T, T>(b, raw_b(KA_SLOT(staged_b)), 0, n / 4, 0, 4 * k, 4 * k);",
+          "id": "copy_batch",
+          "implements": [
+            0,
+            1
+          ],
+          "reads": [],
+          "writes": [
+            "staged_a",
+            "staged_b"
+          ]
+        },
+        {
+          "after": [],
+          "code": "ds_shuffle_batch<L1D, T>(raw_a(KA_SLOT(staged_a)), left(KA_SLOT(packed_a)), m + prefix_at(KA_ITER), k);\nds_shuffle_coa<L1W, T>(raw_b(KA_SLOT(staged_b)), right(KA_SLOT(packed_b)), k, n);",
+          "id": "pack_batch",
+          "reads": [
+            "staged_a",
+            "staged_b"
+          ],
+          "writes": [
+            "packed_a",
+            "packed_b"
+          ]
+        },
+        {
+          "after": [],
+          "code": "mac_mm<T, float>(left(KA_SLOT(packed_a)), right(KA_SLOT(packed_b)), result(KA_SLOT(result_tile)), m + prefix_at(KA_ITER), n, k, 1.0f, 1.0f);",
+          "id": "multiply_batch",
+          "implements": [
+            2,
+            3
+          ],
+          "reads": [
+            "packed_a",
+            "packed_b"
+          ],
+          "writes": [
+            "result_tile"
+          ]
+        },
+        {
+          "after": [],
+          "code": "const int prefix = prefix_at(KA_ITER);\nauto* dst = reinterpret_cast<Global*>(y0 + batch_at(KA_ITER) * Y0_S0 - prefix * Y0_S1);\ndmao_2d_new<UNISRAM_2D, GLOBAL_MEMORY, float, T>(result(KA_SLOT(result_tile)), dst, 0, m + prefix, 0, n, Y0_S1);",
+          "id": "drain_batch",
+          "implements": [
+            4
+          ],
+          "reads": [
+            "result_tile"
+          ],
+          "writes": []
+        }
+      ],
+      "fence": "sdnn_xfence();",
+      "loop": {
+        "buffers": [
+          {
+            "id": "staged_a",
+            "slots": [
+              2
+            ]
+          },
+          {
+            "id": "staged_b",
+            "slots": [
+              2
+            ]
+          },
+          {
+            "id": "packed_a",
+            "slots": [
+              2
+            ]
+          },
+          {
+            "id": "packed_b",
+            "slots": [
+              2
+            ]
+          },
+          {
+            "id": "result_tile",
+            "slots": [
+              2
+            ]
+          }
+        ],
+        "carries": [
+          [
+            "pack_batch",
+            "copy_batch",
+            2
+          ],
+          [
+            "multiply_batch",
+            "pack_batch",
+            2
+          ],
+          [
+            "drain_batch",
+            "multiply_batch",
+            2
+          ],
+          [
+            "drain_batch",
+            "drain_batch",
+            1
+          ]
+        ],
+        "count": "count",
+        "num_stages": [
+          4,
+          3,
+          2
+        ]
+      }
+    },
+    "space": {
+      "KA_INPUT_ORDER": [
+        0,
+        1
+      ],
+      "KA_RING_LAYOUT": [
+        0,
+        1
+      ],
+      "launches": [
+        [
+          12,
+          8
+        ]
+      ]
+    }
+  },
+  "on/71": {
+    "body": "constexpr int KA_PANEL = 128;\nconstexpr int KA_CLUSTER_MAJOR = 0;\nconstexpr int m = Y0_D1, n = Y0_D2, k = X0_D2;\nstruct HalfTag { using Type = float16; };\nstruct FloatTag { using Type = float; };\nauto run = [&](auto tag) {\n    using T = typename decltype(tag)::Type;\n    using Global = typename ndarray_trait<GLOBAL_MEMORY, T>::TV;\n    using Raw = typename ndarray_trait<UNISRAM_1D, T>::TV;\n    using Left = typename ndarray_trait<L1D, T>::TV;\n    using Right = typename ndarray_trait<L1W, T>::TV;\n    using Result = typename ndarray_trait<UNISRAM_2D, float>::TV;\n    constexpr bool half = sizeof(T) == 2;\n    constexpr int group = half ? 4 : 2;\n    constexpr int lanes = half ? 7 : 6;\n    constexpr int back_cols = n - KA_PANEL;\n    constexpr int back_extent = ((back_cols + 63) / 64) * 64;\n    constexpr int rows_max = m + 4 * (group - 1);\n    constexpr int rows_extent = ((rows_max + 15) / 16) * 16;\n    constexpr unsigned long base = 16384UL;\n    constexpr unsigned long a_pitch = rows_max * k * sizeof(T);\n    constexpr unsigned long b0_pitch = KA_PANEL * k * sizeof(T);\n    constexpr unsigned long b1_pitch = back_extent * k * sizeof(T);\n    constexpr unsigned long left_pitch = half ? 49152UL : 65536UL;\n    constexpr unsigned long w0_pitch = 2 * b0_pitch;\n    constexpr unsigned long w1_pitch = 2 * b1_pitch;\n    constexpr unsigned long c0_pitch = rows_extent * KA_PANEL * sizeof(float) + 1536UL;\n    constexpr unsigned long c1_pitch = rows_extent * back_extent * sizeof(float) + 1536UL;\n    constexpr unsigned long a_span = KA_SLOTS(stage_a) * a_pitch;\n    constexpr unsigned long b0_span = KA_SLOTS(stage_b0) * b0_pitch;\n    constexpr unsigned long b1_span = KA_SLOTS(stage_b1) * b1_pitch;\n    constexpr unsigned long left_span = KA_SLOTS(left_tile) * left_pitch;\n    constexpr unsigned long w0_span = KA_SLOTS(front_weight) * w0_pitch;\n    constexpr unsigned long w1_span = KA_SLOTS(back_weight) * w1_pitch;\n    constexpr unsigned long c0_span = KA_SLOTS(front_result) * c0_pitch;\n    constexpr unsigned long c1_span = KA_SLOTS(back_result) * c1_pitch;\n    constexpr unsigned long lane_bytes = a_span + b0_span + b1_span + c0_span + c1_span;\n    static_assert(Y0_D0 % group == 0 && m % 4 == 0 && n == 172 && k == 64);\n    static_assert(KA_PANEL % 64 == 0 && back_cols > 0);\n    static_assert(base + lanes * lane_bytes <= 1605632UL);\n    static_assert(lanes * left_span <= 786432UL);\n    static_assert(base + lanes * (w0_span + w1_span) <= 1310720UL);\n    const int lane = core_id();\n    if (lane >= lanes) return;\n    const int units = cluster_num();\n    const int workers = units * lanes;\n    const int first = KA_CLUSTER_MAJOR == 0 ? lane * units + cluster_id() : cluster_id() * lanes + lane;\n    const int count = group * ((Y0_D0 / group + workers - 1 - first) / workers);\n    const unsigned long local = base + lane * lane_bytes;\n    const unsigned long a_base = half ? local : base + lane * a_span;\n    const unsigned long b_base = half ? local + a_span : base + lanes * a_span + lane * (b0_span + b1_span);\n    const unsigned long c_base = half ? b_base + b0_span + b1_span : base + lanes * (a_span + b0_span + b1_span) + lane * (c0_span + c1_span);\n    const unsigned long w_base = base + lane * (w0_span + w1_span);\n    auto raw_a = [&](int slot) { return reinterpret_cast<Raw*>(a_base + slot * a_pitch); };\n    auto raw_b0 = [&](int slot) { return reinterpret_cast<Raw*>(b_base + slot * b0_pitch); };\n    auto raw_b1 = [&](int slot) { return reinterpret_cast<Raw*>(b_base + b0_span + slot * b1_pitch); };\n    auto left = [&](int slot) { return reinterpret_cast<Left*>(lane * left_span + slot * left_pitch); };\n    auto front_weight_at = [&](int slot) { return reinterpret_cast<Right*>(w_base + slot * w0_pitch); };\n    auto back_weight_at = [&](int slot) { return reinterpret_cast<Right*>(w_base + w0_span + slot * w1_pitch); };\n    auto front_result_at = [&](int slot) { return reinterpret_cast<Result*>(c_base + slot * c0_pitch); };\n    auto back_result_at = [&](int slot) { return reinterpret_cast<Result*>(c_base + c0_span + slot * c1_pitch); };\n    auto batch_at = [&](int item) { return (first + (item / group) * workers + 1) * group - 1 - (item & (group - 1)); };\n    auto prefix_at = [&](int item) { return 4 * ((item + 1) & (group - 1)); };\n    KA_GRAPH();\n};\nif constexpr (sizeof(X0_T) == 2) run(HalfTag{});\nelse run(FloatTag{});",
+    "clusters": 12,
+    "cores": 8,
+    "engine": "sdnn",
+    "graph": {
+      "blocks": [
+        {
+          "after": [],
+          "code": "const int batch = batch_at(KA_ITER);\nconst int prefix = prefix_at(KA_ITER);\nconst auto* a = reinterpret_cast<const Global*>(x0 + batch * X0_S0 - prefix * X0_S1);\nconst auto* b = reinterpret_cast<const Global*>(x1 + batch * X1_S0);\ndmai_2d<T, T>(b, raw_b0(KA_SLOT(stage_b0)), 0, k, 0, KA_PANEL, X1_S1);\ndmai_2d<T, T>(a, raw_a(KA_SLOT(stage_a)), 0, (m + prefix) / 4, 0, 4 * k, 4 * k);\ndmai_2d<T, T>(b + KA_PANEL, raw_b1(KA_SLOT(stage_b1)), 0, k, 0, back_cols, X1_S1);",
+          "id": "fetch_panels",
+          "implements": [
+            0,
+            1
+          ],
+          "reads": [],
+          "writes": [
+            "stage_a",
+            "stage_b0",
+            "stage_b1"
+          ]
+        },
+        {
+          "after": [],
+          "code": "ds_shuffle_batch<L1D, T>(raw_a(KA_SLOT(stage_a)), left(KA_SLOT(left_tile)), m + prefix_at(KA_ITER), k);\nds_shuffle_coa<L1W, T>(raw_b0(KA_SLOT(stage_b0)), front_weight_at(KA_SLOT(front_weight)), k, KA_PANEL);",
+          "id": "format_front",
+          "reads": [
+            "stage_a",
+            "stage_b0"
+          ],
+          "writes": [
+            "left_tile",
+            "front_weight"
+          ]
+        },
+        {
+          "after": [],
+          "code": "ds_shuffle_coa<L1W, T>(raw_b1(KA_SLOT(stage_b1)), back_weight_at(KA_SLOT(back_weight)), k, back_cols);",
+          "id": "format_back",
+          "reads": [
+            "stage_b1"
+          ],
+          "writes": [
+            "back_weight"
+          ]
+        },
+        {
+          "after": [],
+          "code": "mac_mm<T, float>(left(KA_SLOT(left_tile)), front_weight_at(KA_SLOT(front_weight)), front_result_at(KA_SLOT(front_result)), m + prefix_at(KA_ITER), KA_PANEL, k, 1.0f, 1.0f);",
+          "id": "multiply_front",
+          "implements": [
+            2,
+            3
+          ],
+          "reads": [
+            "left_tile",
+            "front_weight"
+          ],
+          "writes": [
+            "front_result"
+          ]
+        },
+        {
+          "after": [
+            "multiply_front"
+          ],
+          "code": "mac_mm<T, float>(left(KA_SLOT(left_tile)), back_weight_at(KA_SLOT(back_weight)), back_result_at(KA_SLOT(back_result)), m + prefix_at(KA_ITER), back_cols, k, 1.0f, 1.0f);",
+          "id": "multiply_back",
+          "reads": [
+            "left_tile",
+            "back_weight"
+          ],
+          "writes": [
+            "back_result"
+          ]
+        },
+        {
+          "after": [],
+          "code": "const int prefix = prefix_at(KA_ITER);\nauto* dst = reinterpret_cast<Global*>(y0 + batch_at(KA_ITER) * Y0_S0 - prefix * Y0_S1);\ndmao_2d_new<UNISRAM_2D, GLOBAL_MEMORY, float, T>(front_result_at(KA_SLOT(front_result)), dst, 0, m + prefix, 0, KA_PANEL, Y0_S1);",
+          "id": "drain_front",
+          "implements": [
+            4
+          ],
+          "reads": [
+            "front_result"
+          ],
+          "writes": []
+        },
+        {
+          "after": [
+            "drain_front"
+          ],
+          "code": "const int prefix = prefix_at(KA_ITER);\nauto* dst = reinterpret_cast<Global*>(y0 + batch_at(KA_ITER) * Y0_S0 - prefix * Y0_S1 + KA_PANEL);\ndmao_2d_new<UNISRAM_2D, GLOBAL_MEMORY, float, T>(back_result_at(KA_SLOT(back_result)), dst, 0, m + prefix, 0, back_cols, Y0_S1);",
+          "id": "drain_back",
+          "reads": [
+            "back_result"
+          ],
+          "writes": []
+        }
+      ],
+      "fence": "sdnn_xfence();",
+      "loop": {
+        "buffers": [
+          {
+            "id": "stage_a",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "stage_b0",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "stage_b1",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "left_tile",
+            "slots": [
+              2
+            ]
+          },
+          {
+            "id": "front_weight",
+            "slots": [
+              2
+            ]
+          },
+          {
+            "id": "back_weight",
+            "slots": [
+              2
+            ]
+          },
+          {
+            "id": "front_result",
+            "slots": [
+              1
+            ]
+          },
+          {
+            "id": "back_result",
+            "slots": [
+              1
+            ]
+          }
+        ],
+        "carries": [
+          [
+            "format_front",
+            "fetch_panels",
+            1
+          ],
+          [
+            "format_back",
+            "fetch_panels",
+            1
+          ],
+          [
+            "multiply_back",
+            "format_front",
+            2
+          ],
+          [
+            "multiply_back",
+            "format_back",
+            2
+          ],
+          [
+            "drain_front",
+            "multiply_front",
+            1
+          ],
+          [
+            "drain_back",
+            "multiply_back",
+            1
+          ],
+          [
+            "drain_back",
+            "drain_front",
+            1
+          ]
+        ],
+        "count": "count",
+        "num_stages": [
+          5,
+          7
+        ]
+      }
+    },
+    "space": {
+      "KA_CLUSTER_MAJOR": [
+        0,
+        1
+      ],
+      "KA_PANEL": [
+        128,
+        64
+      ],
+      "launches": [
+        [
+          12,
+          8
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,117 @@
+
+#include <xpu/kernel/xtdk.h>
+#include <xpu/kernel/xtdk_math.h>
+#include <xpu/runtime.h>
+#include <stdint.h>
+#ifndef __xpu_on_host__
+#define __XPU3__ 1
+#include <xpu/kernel/sdnn3.h>
+#define KA_DEVICE_TARGET __attribute__((target("cdnn3")))
+#else
+#define KA_DEVICE_TARGET
+#endif
+__global__ KA_DEVICE_TARGET void agent_kernel(const float* x0, const float* x1, float* y0) {
+#if defined(__arch_xpu3__) && !defined(__xpu_on_host__)
+
+    {
+constexpr int KA_LEFT_BEFORE_STORE = 0;
+constexpr int KA_LOOKAHEAD_TRIM = 0;
+constexpr int m = 172, n = 172, k = 64;
+struct HalfTag { using Type = float16; };
+struct FloatTag { using Type = float; };
+auto run = [&](auto tag) {
+    using T = typename decltype(tag)::Type;
+    using G = typename ndarray_trait<GLOBAL_MEMORY, T>::TV;
+    using Stage = typename ndarray_trait<UNISRAM_1D, T>::TV;
+    using Left = typename ndarray_trait<L1D, T>::TV;
+    using Right = typename ndarray_trait<L1W, T>::TV;
+    using Result = typename ndarray_trait<UNISRAM_2D, float>::TV;
+    constexpr bool half = sizeof(T) == 2;
+    constexpr int group = half ? 4 : 2;
+    constexpr int lanes = half ? 7 : 6;
+    constexpr int ahead_lanes = (half ? 7 : 5) - KA_LOOKAHEAD_TRIM;
+    constexpr int max_rows = m + 4 * (group - 1);
+    constexpr unsigned long base = 16384UL;
+    constexpr unsigned long a_pitch = max_rows * k * sizeof(T);
+    constexpr unsigned long b_pitch = (n + 4) * k * sizeof(T);
+    constexpr unsigned long c_pitch = ((max_rows + 15) / 16) * 16 * ((n + 63) / 64) * 64UL * sizeof(float) + 1536UL;
+    constexpr unsigned long left_pitch = half ? 49152UL : 65536UL;
+    constexpr unsigned long right_pitch = half ? 49152UL : 98304UL;
+    static_assert(512 % group == 0 && m % 4 == 0 && n % 4 == 0 && k == 64);
+    static_assert(base + lanes * (a_pitch + b_pitch + c_pitch) + ahead_lanes * a_pitch <= 1605632UL);
+    static_assert(base + lanes * left_pitch <= 786432UL && base + lanes * right_pitch <= 1310720UL);
+    const int lane = core_id();
+    if (lane >= lanes) return;
+    const int units = cluster_num(), workers = lanes * units;
+    const int first = lane * units + cluster_id();
+    const int count = group * ((512 / group + workers - 1 - first) / workers);
+    if (count == 0) return;
+    const bool lookahead = lane < ahead_lanes;
+    const int prior_ahead = lookahead ? lane : ahead_lanes;
+    const unsigned long local = base + lane * (a_pitch + b_pitch + c_pitch) + prior_ahead * a_pitch;
+    const unsigned long a_base = half ? local : base + (lane + prior_ahead) * a_pitch;
+    const unsigned long b_base = half ? local + (lookahead ? 2 : 1) * a_pitch : base + (lanes + ahead_lanes) * a_pitch + lane * b_pitch;
+    const unsigned long c_base = half ? b_base + b_pitch : base + (lanes + ahead_lanes) * a_pitch + lanes * b_pitch + lane * c_pitch;
+    auto a_at = [&](int bank) { return reinterpret_cast<Stage*>(a_base + bank * a_pitch); };
+    auto* b_stage = reinterpret_cast<Stage*>(b_base);
+    auto* result = reinterpret_cast<Result*>(c_base);
+    auto* left = reinterpret_cast<Left*>(base + lane * left_pitch);
+    auto* right = reinterpret_cast<Right*>(base + lane * right_pitch);
+    auto pad = [&](int batch) { return 4 * ((512 - batch) & (group - 1)); };
+    auto successor = [&](int batch) {
+        return (batch & (group - 1)) == 0 ? batch + (workers + 1) * group - 1 : batch - 1;
+    };
+    auto copy_left = [&](int batch, int bank) {
+        const int prefix = pad(batch);
+        const auto* src = reinterpret_cast<const G*>(x0 + batch * 11008 - prefix * 64);
+        dmai_2d<T, T>(src, a_at(bank), 0, (m + prefix) / 4, 0, 4 * k, 4 * k);
+    };
+    auto copy_weight = [&](int batch) {
+        const auto* src = reinterpret_cast<const G*>(x1 + batch * 11008);
+        dmai_2d<T, T>(src, b_stage, 0, n / 4, 0, 4 * k, 4 * k);
+    };
+    auto pack = [&](int batch, int bank) {
+        ds_shuffle_batch<L1D, T>(a_at(bank), left, m + pad(batch), k);
+        ds_shuffle_coa<L1W, T>(b_stage, right, k, n);
+    };
+    int batch = (first + 1) * group - 1;
+    int bank = 0;
+    copy_weight(batch);
+    copy_left(batch, 0);
+    sdnn_xfence();
+    pack(batch, 0);
+    if (lookahead && count > 1) copy_left(successor(batch), 1);
+    sdnn_xfence();
+    for (int item = 0; item < count; ++item) {
+        const bool more = item + 1 < count;
+        const bool fetch_ahead = lookahead && item + 2 < count;
+        const int next = successor(batch);
+        const int next_bank = lookahead ? (bank ^ 1) : 0;
+        const int prefix = pad(batch);
+        if (more) copy_weight(next);
+        mac_mm<T, float>(left, right, result, m + prefix, n, k, 1.0f, 1.0f);
+        if (more && !lookahead) copy_left(next, 0);
+        sdnn_xfence();
+        if constexpr (KA_LEFT_BEFORE_STORE == 1) {
+            if (fetch_ahead) copy_left(successor(next), bank);
+        }
+        auto* dst = reinterpret_cast<G*>(y0 + batch * 29584 - prefix * 172);
+        dmao_2d_new<UNISRAM_2D, GLOBAL_MEMORY, float, T>(result, dst, 0, m + prefix, 0, n, 172);
+        if constexpr (KA_LEFT_BEFORE_STORE == 0) {
+            if (fetch_ahead) copy_left(successor(next), bank);
+        }
+        if (more) pack(next, next_bank);
+        sdnn_xfence();
+        batch = next;
+        bank = next_bank;
+    }
+};
+if constexpr (sizeof(float) == 2) run(HalfTag{});
+else run(FloatTag{});
+    }
+
+#endif
+}
+extern "C" void issue(const int *d,uintptr_t stream,uintptr_t,const int64_t *words,const int64_t*){
+    agent_kernel<<<d[0],d[1],(XPUStream)stream>>>((const float*)words[0],(const float*)words[1],(float*)words[2]);
+}

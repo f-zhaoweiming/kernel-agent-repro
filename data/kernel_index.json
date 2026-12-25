@@ -1,0 +1,191 @@
+{
+  "S029-before": {
+    "grid": [
+      12,
+      8,
+      1,
+      1,
+      1,
+      1
+    ],
+    "image_sha256": "324d2e672cecf0fa6e6b194cf941834e0562ec84acc4930c3a6f651ee2471eeb",
+    "inputs": [
+      {
+        "alignment": 0,
+        "dtype": "float16",
+        "offset": 0,
+        "shape": [
+          512,
+          172,
+          64
+        ],
+        "strides": [
+          11008,
+          64,
+          1
+        ]
+      },
+      {
+        "alignment": 0,
+        "dtype": "float16",
+        "offset": 0,
+        "shape": [
+          512,
+          64,
+          172
+        ],
+        "strides": [
+          11008,
+          172,
+          1
+        ]
+      }
+    ],
+    "kernel_source_sha256": "5231ac32ed7b4ea2e3e718e8c0ad74f67fbc5421899f4c5e90e5060f12ceb02a",
+    "outputs": [
+      {
+        "alignment": 0,
+        "dtype": "float16",
+        "offset": 0,
+        "shape": [
+          512,
+          172,
+          172
+        ],
+        "strides": [
+          29584,
+          172,
+          1
+        ]
+      }
+    ],
+    "role": "before",
+    "spec": "S029"
+  },
+  "S064-before": {
+    "grid": [
+      12,
+      8,
+      1,
+      1,
+      1,
+      1
+    ],
+    "image_sha256": "a244e86f78c233e027d83ebcf0c476271ce97e1e81e7955a47a07458f2c57f2b",
+    "inputs": [
+      {
+        "alignment": 0,
+        "dtype": "float32",
+        "offset": 0,
+        "shape": [
+          512,
+          172,
+          64
+        ],
+        "strides": [
+          11008,
+          64,
+          1
+        ]
+      },
+      {
+        "alignment": 0,
+        "dtype": "float32",
+        "offset": 0,
+        "shape": [
+          512,
+          64,
+          172
+        ],
+        "strides": [
+          11008,
+          172,
+          1
+        ]
+      }
+    ],
+    "kernel_source_sha256": "ee534794da01e52b84b4bae2013651d3ea8a1149c5066714e7abc03946a40555",
+    "outputs": [
+      {
+        "alignment": 0,
+        "dtype": "float32",
+        "offset": 0,
+        "shape": [
+          512,
+          172,
+          172
+        ],
+        "strides": [
+          29584,
+          172,
+          1
+        ]
+      }
+    ],
+    "role": "before",
+    "spec": "S064"
+  },
+  "S064-r68-t4": {
+    "grid": [
+      12,
+      8,
+      1,
+      1,
+      1,
+      1
+    ],
+    "image_sha256": "f0eaf8286278e81f542a7b0ca6b32568ea0b7be6bf6d4ca35367569bf5663bce",
+    "inputs": [
+      {
+        "alignment": 0,
+        "dtype": "float32",
+        "offset": 0,
+        "shape": [
+          512,
+          172,
+          64
+        ],
+        "strides": [
+          11008,
+          64,
+          1
+        ]
+      },
+      {
+        "alignment": 0,
+        "dtype": "float32",
+        "offset": 0,
+        "shape": [
+          512,
+          64,
+          172
+        ],
+        "strides": [
+          11008,
+          172,
+          1
+        ]
+      }
+    ],
+    "kernel_source_sha256": "46b4f17769606e5981f569b22b5dc47f936d4dbf87788c274facc0a00bf45476",
+    "outputs": [
+      {
+        "alignment": 0,
+        "dtype": "float32",
+        "offset": 0,
+        "shape": [
+          512,
+          172,
+          172
+        ],
+        "strides": [
+          29584,
+          172,
+          1
+        ]
+      }
+    ],
+    "role": "retained",
+    "spec": "S064"
+  }
+}

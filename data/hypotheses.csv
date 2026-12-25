@@ -1,0 +1,7 @@
+arm,iteration,hypothesis,S029,S064
+off,69,Two packed weight slots let the next weight shuffle overlap the current MAC. Predict FP32 mean DMAI outside MAC below 16 µs and warm eager below 64.0 µs. Predict FP16 warm eager below 46.7 µs with mean first MAC below 3.0 µs.,46.7,64.0
+on,69,Two packed weight slots let the next right shuffle run with the current MAC. Predict FP32 mean input gaps below 12.8 µs and warm eager below 63.8 µs. Predict FP16 MAC activity below 32 µs and warm eager below 46.8 µs.,46.8,63.8
+off,70,Four long DMAI lines per operand and two issue groups per iteration bring warm eager below 46.9 µs for FP16 and 63.9 µs for FP32. Predict FP32 mean DMAI outside MAC below 16.5 µs.,46.9,63.9
+on,70,"Double buffering all four phases lets MAC and DMAO issue together on successive batches. Predict warm eager below 46.5 µs and mean MAC below 32.0 µs in FP16, and warm eager below 63.0 µs and mean DMAI outside MAC below 14.5 µs in FP32.",46.5,63.0
+off,71,Loading weights ahead of A and alternating packed weight slots lets weight shuffle overlap the preceding MAC. Predict mean FP32 DMAI outside MAC below 16.0 µs and warm eager below 46.8 µs for FP16 and 64.0 µs for FP32.,46.8,64.0
+on,71,"Retiming the 128+44 column panels lets the wide drain share an issue group with the narrow MAC. Predict FP32 DMAO alone below 1.8 µs and warm eager below 63.5 µs, and FP16 warm eager below 46.8 µs with MAC below 32.2 µs.",46.8,63.5

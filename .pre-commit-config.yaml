@@ -1,0 +1,9 @@
+repos:
+  - repo: local
+    hooks:
+      - id: replay
+        name: Check frozen measurements and selection rules
+        language: system
+        entry: python3 -B -m unittest discover
+        pass_filenames: false
+        always_run: true

@@ -1,0 +1,99 @@
+
+#include <xpu/kernel/xtdk.h>
+#include <xpu/kernel/xtdk_math.h>
+#include <xpu/runtime.h>
+#include <stdint.h>
+#ifndef __xpu_on_host__
+#define __XPU3__ 1
+#include <xpu/kernel/sdnn3.h>
+#define KA_DEVICE_TARGET __attribute__((target("cdnn3")))
+#else
+#define KA_DEVICE_TARGET
+#endif
+__global__ KA_DEVICE_TARGET void agent_kernel(const __fp16* x0, const __fp16* x1, __fp16* y0) {
+#if defined(__arch_xpu3__) && !defined(__xpu_on_host__)
+
+    {
+constexpr int KA_DENSITY = 0;
+constexpr int KA_DMA_ROWS = 4;
+constexpr int m = 172, n = 172, k = 64;
+struct HalfElement { using Type = float16; };
+struct FloatElement { using Type = float; };
+auto run = [&](auto element) {
+    using T = typename decltype(element)::Type;
+    using Global = typename ndarray_trait<GLOBAL_MEMORY, T>::TV;
+    using Stage = typename ndarray_trait<UNISRAM_1D, T>::TV;
+    using Left = typename ndarray_trait<L1D, T>::TV;
+    using Right = typename ndarray_trait<L1W, T>::TV;
+    using Result = typename ndarray_trait<UNISRAM_2D, float>::TV;
+    constexpr bool half = sizeof(T) == 2;
+    constexpr int group = half ? 4 : 2;
+    constexpr int lanes = half ? (KA_DENSITY == 0 ? 6 : 8) : (KA_DENSITY == 0 ? 5 : 4);
+    constexpr int max_rows = m + 4 * (group - 1);
+    constexpr unsigned long base = 16384UL;
+    constexpr unsigned long a_bytes = (max_rows * k * sizeof(T) + 511UL) / 512UL * 512UL;
+    constexpr unsigned long b_bytes = 192 * k * sizeof(T);
+    constexpr unsigned long c_bytes = half ? 147456UL : 200704UL;
+    constexpr unsigned long left_bytes = half ? 49152UL : 65536UL;
+    constexpr unsigned long right_bytes = half ? 49152UL : 98304UL;
+    constexpr unsigned long lane_bytes = a_bytes + b_bytes + c_bytes;
+    static_assert(512 % group == 0 && 172 == n && 1 == 1);
+    static_assert(m % KA_DMA_ROWS == 0 && n % KA_DMA_ROWS == 0 && 4 % KA_DMA_ROWS == 0);
+    static_assert(base + lanes * lane_bytes <= 1605632UL);
+    static_assert(base + lanes * left_bytes <= 786432UL);
+    static_assert(base + lanes * right_bytes <= 1310720UL);
+    const int lane = core_id();
+    if (lane >= lanes) return;
+    const int units = cluster_num(), workers = lanes * units;
+    const int first = lane * units + cluster_id();
+    const int count = group * ((512 / group - first + workers - 1) / workers);
+    const unsigned long local = base + lane * lane_bytes;
+    auto* raw_left = reinterpret_cast<Stage*>(local);
+    auto* raw_weights = reinterpret_cast<Stage*>(local + a_bytes);
+    auto* result = reinterpret_cast<Result*>(local + a_bytes + b_bytes);
+    auto* left = reinterpret_cast<Left*>(base + lane * left_bytes);
+    auto* right = reinterpret_cast<Right*>(base + lane * right_bytes);
+    auto load_left = [&](int batch, int rows) {
+        const auto* src = reinterpret_cast<const Global*>(x0 + batch * 11008 - (rows - m) * 64);
+        dmai_2d<T, T>(src, raw_left, 0, rows / KA_DMA_ROWS, 0, k * KA_DMA_ROWS, 64 * KA_DMA_ROWS);
+    };
+    auto load_weights = [&](int batch) {
+        const auto* src = reinterpret_cast<const Global*>(x1 + batch * 11008);
+        dmai_2d<T, T>(src, raw_weights, 0, n / KA_DMA_ROWS, 0, k * KA_DMA_ROWS, k * KA_DMA_ROWS);
+    };
+    auto pack = [&](int rows) {
+        ds_shuffle_batch<L1D, T>(raw_left, left, rows, k);
+        ds_shuffle_coa<L1W, T>(raw_weights, right, k, n);
+    };
+    int batch = (first + 1) * group - 1;
+    int rows = m + 4 * ((512 - batch) & (group - 1));
+    load_weights(batch);
+    load_left(batch, rows);
+    sdnn_xfence();
+    pack(rows);
+    sdnn_xfence();
+    for (int item = 0; item < count; ++item) {
+        const bool has_next = item + 1 < count;
+        const int next = (batch & (group - 1)) != 0 ? batch - 1 : batch + (workers + 1) * group - 1;
+        const int next_rows = m + 4 * ((512 - next) & (group - 1));
+        auto* dst = reinterpret_cast<Global*>(y0 + batch * 29584 - (rows - m) * 172);
+        if (has_next) load_weights(next);
+        mac_mm<T, float>(left, right, result, rows, n, k, 1.0f, 1.0f);
+        if (has_next) load_left(next, next_rows);
+        sdnn_xfence();
+        dmao_2d_new<UNISRAM_2D, GLOBAL_MEMORY, float, T>(result, dst, 0, rows, 0, n, 172);
+        if (has_next) pack(next_rows);
+        sdnn_xfence();
+        batch = next;
+        rows = next_rows;
+    }
+};
+if constexpr (sizeof(__fp16) == 2) run(HalfElement{});
+else run(FloatElement{});
+    }
+
+#endif
+}
+extern "C" void issue(const int *d,uintptr_t stream,uintptr_t,const int64_t *words,const int64_t*){
+    agent_kernel<<<d[0],d[1],(XPUStream)stream>>>((const __fp16*)words[0],(const __fp16*)words[1],(__fp16*)words[2]);
+}

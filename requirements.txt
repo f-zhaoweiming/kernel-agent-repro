@@ -1,0 +1,2 @@
+# The replay uses only the Python 3.10+ standard library.
+# To regenerate the optional figures install requirements-figures.txt.
